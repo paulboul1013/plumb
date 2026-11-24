@@ -71,9 +71,10 @@ export function missingReason(requests, view) {
   return parts.length ? parts.join(' ') : null;
 }
 
-function ghView({ kind, target, repo }) {
+// A bare issue number resolves against the repo of the directory gh runs in, so read back from the session's cwd.
+function ghView({ kind, target, repo, cwd }) {
   const args = [kind, 'view', target, ...(repo ? ['--repo', repo] : []), '--json', 'labels', '-q', '.labels[].name'];
-  return execFileSync('gh', args, { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'] })
+  return execFileSync('gh', args, { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'], ...(cwd ? { cwd } : {}) })
     .split('\n').map((l) => l.trim()).filter(Boolean);
 }
 
@@ -82,12 +83,18 @@ function toolStdout(response) {
   return response?.stdout ?? response?.output ?? '';
 }
 
+export function readbackReason(input, view = ghView) {
+  if (input?.tool_name !== 'Bash') return null;
+  const cwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : null;
+  const requests = labelRequests(input.tool_input?.command ?? '', toolStdout(input.tool_response))
+    .map((request) => ({ ...request, cwd }));
+  return requests.length ? missingReason(requests, view) : null;
+}
+
 if (isMain(import.meta.url)) {
   if (process.env.PLUMB_HOOK === 'off') process.exit(0);
   let input;
   try { input = JSON.parse(readFileSync(0, 'utf8')); } catch { process.exit(0); }
-  if (input.tool_name !== 'Bash') process.exit(0);
-  const requests = labelRequests(input.tool_input?.command ?? '', toolStdout(input.tool_response));
-  const reason = requests.length ? missingReason(requests, ghView) : null;
+  const reason = readbackReason(input);
   if (reason) process.stdout.write(JSON.stringify({ decision: 'block', reason }) + '\n');
 }

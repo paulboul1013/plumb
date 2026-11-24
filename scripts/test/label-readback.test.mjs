@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { labelRequests, missingReason } from '../../hooks/label-readback.mjs';
+import { labelRequests, missingReason, readbackReason } from '../../hooks/label-readback.mjs';
 
 const hook = fileURLToPath(new URL('../../hooks/label-readback.mjs', import.meta.url));
 const ISSUE = 'https://github.com/zenc-lang-ce/zenc/issues/363';
@@ -62,11 +62,24 @@ test('missingReason says to read the labels back when the read fails', () => {
   assert.ok(reason.includes(`gh issue view ${ISSUE} --json labels`), reason);
 });
 
+test('readbackReason reads only Bash calls, from the session cwd, for every response shape', () => {
+  const seen = [];
+  const view = (request) => { seen.push(request); return []; };
+  const edit = { tool_name: 'Bash', cwd: '/work/repo', tool_input: { command: 'gh issue edit 3 --add-label x' } };
+  assert.match(readbackReason(edit, view), /3: x/);
+  assert.equal(seen[0].cwd, '/work/repo');
+  assert.equal(readbackReason({ ...edit, tool_name: 'Read' }, view), null);
+  for (const tool_response of [`${ISSUE}\n`, { stdout: `${ISSUE}\n` }, { output: `${ISSUE}\n` }]) {
+    assert.match(readbackReason({ tool_name: 'Bash', tool_input: { command: CREATE }, tool_response }, view) ?? '', /bug/);
+  }
+  assert.equal(seen.at(-1).cwd, null);
+});
+
 function fakeGh(t, labels) {
   const bin = mkdtempSync(join(tmpdir(), 'plumb gh '));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   const log = join(bin, 'args');
-  writeFileSync(join(bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' "$@" > "${log}"\nprintf '${labels}'\n`);
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' "$@" > "${log}"\npwd > "${log}.cwd"\nprintf '${labels}'\n`);
   chmodSync(join(bin, 'gh'), 0o755);
   return { bin, log };
 }
@@ -110,4 +123,13 @@ test('the hook process prints nothing when gh shows the label', (t) => {
   const run = runHook(bin, { tool_name: 'Bash', tool_input: { command: CREATE }, tool_response: { stdout: ISSUE } });
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stdout, '');
+});
+
+test('the hook process reads a bare issue number back from the session cwd', (t) => {
+  const { bin, log } = fakeGh(t, '');
+  const cwd = mkdtempSync(join(tmpdir(), 'plumb repo '));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const run = runHook(bin, { tool_name: 'Bash', cwd, tool_input: { command: 'gh issue edit 3 --add-label x' }, tool_response: { stdout: '' } });
+  assert.match(JSON.parse(run.stdout).reason, /3: x/);
+  assert.equal(readFileSync(`${log}.cwd`, 'utf8').trim(), realpathSync(cwd));
 });
