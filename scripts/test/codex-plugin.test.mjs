@@ -75,3 +75,17 @@ test('Codex Bash hooks keep the PR publishing guard', (t) => {
   assert.equal(denied.status, 2);
   assert.match(denied.stderr, /pr-publish\.mjs/);
 });
+
+test('Codex PostToolUse reads labels back after gh adds them', (t) => {
+  const { call } = fixture(t);
+  const bin = mkdtempSync(join(tmpdir(), 'plumb gh '));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const url = 'https://github.com/o/r/issues/1';
+  const payload = { tool_name: 'Bash', tool_input: { command: 'gh issue create -l bug' }, tool_response: url };
+  const [readback] = call('PostToolUse', payload, { PATH: `${bin}:${process.env.PATH}` });
+  assert.equal(readback.status, 0, readback.stderr);
+  const out = JSON.parse(readback.stdout);
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /issues\/1: bug/);
+});
