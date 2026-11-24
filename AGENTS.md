@@ -15,6 +15,7 @@ When a correction repeats, enforce it with a check, a script, or a hook, and add
 | A builder never stashes, resets, restores, or cleans a shared checkout. | Claude Code uses `isolation: worktree` and `hooks/builder-git-guard.mjs`. In Codex the parent creates a separate worktree and the builder verifies it before editing, as described in `skills/plumb/CODEX.md`. |
 | Remove a builder worktree only after `scripts/worktree-check.mjs` prints `ok` for it. | `scripts/worktree-check.mjs`, called from `skills/orchestrate/SKILL.md` |
 | Entry files check `isMain(import.meta.url)` and paths use `fileURLToPath`, so a symlinked or spaced path still runs them. | `scripts/check-plugin.mjs` |
+| Read labels back after gh adds them, since gh drops a label silently without triage permission. | `hooks/label-readback.mjs` |
 | Ticket graphs: blockers numbered lower, every ticket has Acceptance and Proof. | `scripts/check-tickets.mjs` |
 | Classify each full-suite failure as yours, pre-existing, or flaky, with the command that showed it. | Docs only: `skills/implement/SKILL.md`. It is a judgment call that no script can make. |
 | Review runs once per change: a builder skips `review` when the brief or lane reviews it, and an Epic ticket runs only the Spec axis. | Docs only: `skills/implement/SKILL.md`, the Feature and Epic lanes, `skills/orchestrate/SKILL.md`. An agent applies it from its brief and lane, which no script can see. |

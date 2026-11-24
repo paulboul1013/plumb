@@ -28,6 +28,7 @@ Read `docs/agents/plumb.md` for how to drive the app. Otherwise pick by what cha
 - A comparison, such as old against new or the base branch against yours, counts only after it has caught a known-bad change for each output it compares, and only when it refuses on missing input instead of reporting a match. The `diagnose` skill describes these controls.
 - Red is a colour, not a measurement. An exception, an empty result, and a real mismatch all fail a check, so quote the failure's content, such as the assertion's diff, and confirm it is the disagreement you predicted.
 - Before you report an action done (committed, pushed, merged, started, sent), read the real state back and check the exit code. Output cut by `| tail` or `| head`, and text you echoed yourself, prove nothing.
+- Every number or behavior you write into an issue, a PR, a doc, or a reply must come from a command you ran on the real artifact in this session. Count the thing itself, not a proxy such as passing lines. A behavior you have not run goes out marked as untested, or not at all.
 - Verify the process, not only the result. For each fact the proof relies on, name the record it came from, and confirm that record is the one the project's rules point at, not a paste or a file you never read.
 - A subagent's "done" is not proof. Re-run its proof yourself or read its output.
 

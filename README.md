@@ -99,7 +99,7 @@ codex plugin add plumb@plumb-local
 | Stop | 工作樹基準、回覆清單、子代理呼叫紀錄 | 工作樹基準和最後回覆的清單 |
 | 子代理 | 插件註冊角色，builder 自動拿到 worktree 與 Git hook 防護 | 將共用角色檔交給 Codex 子代理，由父代理先建立 builder worktree |
 
-Codex 的 PR 發佈防護使用同一份 Bash hook。子代理與腳本路徑的細節見 [Codex 工作流程](skills/plumb/CODEX.md)。[OpenAI 插件封裝文件](https://developers.openai.com/plugins/build/plugins)、[Codex hooks 文件](https://learn.chatgpt.com/docs/hooks)。
+Codex 的 PR 發佈防護與標籤讀回使用同一份 Bash hook。子代理與腳本路徑的細節見 [Codex 工作流程](skills/plumb/CODEX.md)。[OpenAI 插件封裝文件](https://developers.openai.com/plugins/build/plugins)、[Codex hooks 文件](https://learn.chatgpt.com/docs/hooks)。
 
 ### Claude Code
 
@@ -121,6 +121,8 @@ claude plugin install plumb@plumb-local
 - **PreToolUse(builder git 防護)**:只對 `plumb-builder` 子代理生效。它執行 `git stash`、`git reset --hard`、`git checkout -- <路徑>`、`git restore`、`git clean` 會被擋下,並提示改用 `git worktree add` 對照原始版本。主代理和其他子代理不受影響。builder 本身也設定在獨立的 worktree 工作。
 
 - **PreToolUse(PR 發佈防護)**:擋下 `gh pr edit --body`,以及把 `gh pr comment` 和 `git push`、`git commit`、`gh api ... PATCH` 串在同一個指令裡的寫法,並提示改用 `scripts/pr-publish.mjs`。這個腳本會先檢查未填的佔位符、中文、AI 標註和失效的圖片網址,更新內文後讀回比對,最後才送留言。這些檢查假設 PR 全英文且不加 AI 標註,所有用這個外掛的 repo 都適用。
+
+- **PostToolUse(標籤讀回)**:`gh issue create`、`gh pr create` 帶 `--label`,或 `gh issue edit`、`gh pr edit` 帶 `--add-label` 之後,用 `gh <kind> view --json labels` 讀回實際的標籤。帳號沒有 repo 的 triage 權限時 gh 不會失敗,只是默默丟掉標籤;少了哪個標籤,hook 就擋下來,要求 agent 別對使用者說已加上,改在留言請 maintainer 加。
 
 實測發現單靠文字指示,agent 在小 repo 上常會跳過 review;加上這個閘門後,review 才穩定執行,而且在測試中抓到了真的捨入 bug。
 
