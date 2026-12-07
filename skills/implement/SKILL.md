@@ -7,7 +7,7 @@ description: Build one ticket or one feature test-first at the agreed seams, the
 
 If given a ticket reference, fetch it and state its title before starting. If the reference is ambiguous, ask. Set a local ticket's status to `in-progress`. On a GitHub tracker, claim the ticket by assigning it to yourself, as [GITHUB.md](../setup/GITHUB.md) says.
 
-1. Confirm the seams. They come from `design` or the ticket. If none were agreed, propose them and get a yes at Standard and Strict.
+1. Confirm the seams. They come from `design` or the ticket. If none were agreed, propose them and get a yes at Standard and Strict. When the ticket lists cases, write the rule they share in one sentence, then list every site in the touched files that already meets its condition. Cover each site, or name it out of scope in the PR.
 2. Run `tdd` at those seams, one vertical slice per cycle.
 3. Run the typecheck and the touched test file after each slice. Run the full suite once at the end. The commands are in `docs/agents/plumb.md`. Without it, use what the router inferred, and make the full-suite run the command CI runs. If the full suite fails, classify every failure before you report it:
    - **Yours.** It fails only with your change. Fix it.
