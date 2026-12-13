@@ -22,9 +22,9 @@ const DESTRUCTIVE = {
 const RUN_AT = 'node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs"';
 
 // Run git in `dir` and return its stdout, or null when git fails, so a broken probe never blocks.
-function git(dir, globals, args) {
+function git(dir, args) {
   try {
-    return execFileSync('git', [...globals, '--no-optional-locks', ...args], {
+    return execFileSync('git', ['--no-optional-locks', ...args], {
       cwd: dir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -37,8 +37,8 @@ function git(dir, globals, args) {
 }
 
 // Paths under `pathspecs` with uncommitted changes, from `git status -z`, or null when git fails.
-function dirtyPaths(dir, globals, pathspecs, untracked = 'no') {
-  const out = git(dir, globals, ['status', '--porcelain=v1', '-z', `--untracked-files=${untracked}`, '--', ...pathspecs]);
+function dirtyPaths(dir, pathspecs, untracked = 'no') {
+  const out = git(dir, ['status', '--porcelain=v1', '-z', `--untracked-files=${untracked}`, '--', ...pathspecs]);
   if (out === null) return null;
   const paths = [];
   const entries = out.split('\0');
@@ -71,39 +71,54 @@ const hasShort = (options, letter) => options.some((o) => new RegExp(`^-[a-zA-Z]
 const listed = (paths) => paths.slice(0, 10).join(', ') + (paths.length > 10 ? `, and ${paths.length - 10} more` : '');
 
 // A command that overwrites every tracked file loses whatever tracked change the tree holds.
-function wholeTree(dir, globals) {
-  const paths = dirtyPaths(dir, globals, []);
+function wholeTree(dir) {
+  const paths = dirtyPaths(dir, []);
   return paths?.length ? [`the working tree (${listed(paths)})`] : paths;
+}
+
+// The directory a git call runs in, from its `-C` options. Its other global options are not passed on,
+// because `-c` can name a command for git to run. Null when `--git-dir` or `--work-tree` points git elsewhere.
+function gitDir(dir, globals) {
+  if (globals.some((g) => /^--(git-dir|work-tree)(=|$)/.test(g))) return null;
+  for (let k = 0; k < globals.length; k++) if (globals[k] === '-C') dir = resolve(dir, globals[++k] ?? '');
+  return dir;
+}
+
+// The directory after a simple `cd <dir>`, or null when the target cannot be known without the shell.
+function cd(dir, argv) {
+  const target = argv[1];
+  if (argv.length !== 2 || dir === null || /^[-~]/.test(target) || target.includes('$')) return null;
+  return resolve(dir, target);
 }
 
 // For a non-builder, return what the command would lose: a list of paths, or [] for nothing. Null when unsure.
 const LOSES = {
-  checkout(args, dir, globals) {
+  checkout(args, dir) {
     const { options, positional, dashdash } = operands(args, ['-b', '-B', '--orphan', '--conflict']);
-    if (options.includes('--force') || hasShort(options, 'f')) return wholeTree(dir, globals);
+    if (options.includes('--force') || hasShort(options, 'f')) return wholeTree(dir);
     if (options.some((o) => ['-b', '-B', '--orphan'].includes(o))) return [];
     // With `<tree-ish> --`, git also overwrites untracked files that the tree-ish holds.
     const pathspecs = dashdash < 0 ? positional : positional.slice(dashdash);
     if (!pathspecs.length) return [];
-    return dirtyPaths(dir, globals, pathspecs, dashdash > 0 ? 'all' : 'no');
+    return dirtyPaths(dir, pathspecs, dashdash > 0 ? 'all' : 'no');
   },
-  restore(args, dir, globals) {
+  restore(args, dir) {
     const { options, positional } = operands(args, ['-s', '--source']);
     const worktree = options.includes('--worktree') || hasShort(options, 'W');
     const staged = options.includes('--staged') || hasShort(options, 'S');
     if (staged && !worktree) return [];
     if (!positional.length) return [];
     const source = options.some((o) => o === '-s' || o === '--source' || o.startsWith('--source=') || /^-[a-zA-Z]*s/.test(o));
-    return dirtyPaths(dir, globals, positional, source ? 'all' : 'no');
+    return dirtyPaths(dir, positional, source ? 'all' : 'no');
   },
-  reset: (args, dir, globals) => (args.includes('--hard') ? wholeTree(dir, globals) : []),
-  switch(args, dir, globals) {
+  reset: (args, dir) => (args.includes('--hard') ? wholeTree(dir) : []),
+  switch(args, dir) {
     const { options } = operands(args, ['-c', '-C', '--orphan', '--conflict']);
     const forced = options.some((o) => o === '--force' || o === '--discard-changes') || hasShort(options, 'f');
-    return forced ? wholeTree(dir, globals) : [];
+    return forced ? wholeTree(dir) : [];
   },
   // Ask `git clean -n` with the same flags and pathspecs what the forced run would remove.
-  clean(args, dir, globals) {
+  clean(args, dir) {
     let forced = false;
     const dryRun = [];
     for (let k = 0; k < args.length; k++) {
@@ -124,7 +139,7 @@ const LOSES = {
       if (a === '--exclude') dryRun.push(args[++k]);
     }
     if (!forced) return [];
-    const out = git(dir, globals, ['clean', '-n', ...dryRun]);
+    const out = git(dir, ['clean', '-n', ...dryRun]);
     if (out === null) return null;
     return out.split('\n').filter((l) => l.startsWith('Would remove ')).map((l) => l.slice('Would remove '.length));
   },
@@ -142,6 +157,7 @@ export function blockReason(input) {
   const isBuilder = /plumb-builder$/.test(input.agent_type ?? '');
   let dir = input.cwd || process.cwd();
   for (const argv of commands(String(input.tool_input?.command ?? ''))) {
+    if (argv[0] === 'cd') { dir = cd(dir, argv); continue; }
     const call = gitInvocation(argv);
     if (!call) continue;
     const [sub, ...args] = call.args;
@@ -151,7 +167,8 @@ export function blockReason(input) {
         `To run something against the base, use \`${RUN_AT} <base> -- <command>\`, ` +
         'which runs it in a throwaway worktree and leaves this checkout alone.';
     }
-    const lost = LOSES[sub]?.(args, dir, call.globals);
+    const cwd = dir === null ? null : gitDir(dir, call.globals);
+    const lost = cwd === null ? null : LOSES[sub]?.(args, cwd);
     if (lost?.length) return reasonFor(sub, lost);
   }
   return null;

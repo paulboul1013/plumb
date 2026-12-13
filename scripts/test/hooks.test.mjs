@@ -238,9 +238,11 @@ test('in a linked worktree the baseline goes to its git dir, never into the work
 });
 
 // A repo with one committed file per name, and a branch `some-branch`, for the main-agent rules.
-function guardRepo(t, files = ['f', 'Lib/_weakrefset.py']) {
-  const dir = mkdtempSync(join(tmpdir(), 'git-guard-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+// Pass `parent` to make the repo its `sub` directory, inside a directory that is not a repo.
+function guardRepo(t, files = ['f', 'Lib/_weakrefset.py'], parent = null) {
+  const dir = parent ? join(parent, 'sub') : mkdtempSync(join(tmpdir(), 'git-guard-'));
+  mkdirSync(dir, { recursive: true });
+  t.after(() => rmSync(parent ?? dir, { recursive: true, force: true }));
   const g = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' });
   g('init', '-q', '-b', 'main');
   for (const f of files) {
@@ -307,4 +309,25 @@ test('the git guard stops a forced clean only when it would remove something', (
   assert.equal(r.guard('git clean -fdn'), null);
   assert.equal(r.guard('git clean -fd --dry-run'), null);
   assert.equal(r.guard('git clean -fd -- f'), null);
+});
+
+test('the git guard probes the repo the command runs in, and allows outside a repo', (t) => {
+  const outer = mkdtempSync(join(tmpdir(), 'git-guard-outer-'));
+  const r = guardRepo(t, ['f'], outer);
+  r.edit('f');
+  assert.equal(r.guard('git checkout f', outer), null, 'outer is not a repo');
+  for (const c of ['git -C sub checkout f', 'git -C . -C sub checkout f', 'cd sub && git checkout f', 'cd sub; git -C . restore f', `cd ${r.dir} && git reset --hard`]) {
+    assert.match(r.guard(c, outer) ?? '', /\bf\b/, c);
+  }
+  assert.equal(r.guard('cd sub && cd .. && git checkout f', outer), null);
+  assert.equal(r.guard('git checkout f', join(outer, 'missing')), null);
+});
+
+test('the git guard never runs config from the command while it probes', (t) => {
+  const r = guardRepo(t);
+  r.edit('f');
+  const marker = join(r.dir, 'PROBED');
+  r.guard(`git -c core.fsmonitor="touch ${marker}" checkout f`);
+  assert.equal(existsSync(marker), false);
+  assert.equal(r.guard('git --git-dir=elsewhere checkout f'), null, 'another git dir is ambiguous, so allow');
 });
