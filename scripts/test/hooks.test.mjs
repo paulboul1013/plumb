@@ -294,3 +294,17 @@ test('the git guard stops a hard reset or forced switch only when tracked change
   assert.equal(r.guard('git reset --soft HEAD'), null);
   assert.equal(r.guard('git switch some-branch'), null);
 });
+
+test('the git guard stops a forced clean only when it would remove something', (t) => {
+  const r = guardRepo(t);
+  for (const c of ['git clean -fd', 'git clean -xfd', 'git clean --force']) assert.equal(r.guard(c), null, c);
+  mkdirSync(join(r.dir, 'scratch'));
+  writeFileSync(join(r.dir, 'scratch', 'notes.txt'), 'draft\n');
+  assert.match(r.guard('git clean -fd') ?? '', /scratch/);
+  assert.match(r.guard('git clean -d --force -- scratch') ?? '', /scratch/);
+  assert.equal(r.guard('git clean -f'), null, 'without -d, git clean leaves the untracked directory');
+  assert.equal(r.guard('git clean -n -d'), null);
+  assert.equal(r.guard('git clean -fdn'), null);
+  assert.equal(r.guard('git clean -fd --dry-run'), null);
+  assert.equal(r.guard('git clean -fd -- f'), null);
+});

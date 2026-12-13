@@ -102,6 +102,32 @@ const LOSES = {
     const forced = options.some((o) => o === '--force' || o === '--discard-changes') || hasShort(options, 'f');
     return forced ? wholeTree(dir, globals) : [];
   },
+  // Ask `git clean -n` with the same flags and pathspecs what the forced run would remove.
+  clean(args, dir, globals) {
+    let forced = false;
+    const dryRun = [];
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k];
+      if (a === '--') { dryRun.push(...args.slice(k)); break; }
+      if (a === '--dry-run') return [];
+      if (a === '--force') { forced = true; continue; }
+      if (a === '--interactive') continue;
+      if (/^-[a-zA-Z]+$/.test(a)) {
+        if (a.includes('n')) return [];
+        forced ||= a.includes('f');
+        const rest = a.replace(/[fi]/g, '');
+        if (rest !== '-') dryRun.push(rest);
+        if (a.endsWith('e')) dryRun.push(args[++k]);
+        continue;
+      }
+      dryRun.push(a);
+      if (a === '--exclude') dryRun.push(args[++k]);
+    }
+    if (!forced) return [];
+    const out = git(dir, globals, ['clean', '-n', ...dryRun]);
+    if (out === null) return null;
+    return out.split('\n').filter((l) => l.startsWith('Would remove ')).map((l) => l.slice('Would remove '.length));
+  },
 };
 
 function reasonFor(sub, lost) {
