@@ -236,3 +236,37 @@ test('in a linked worktree the baseline goes to its git dir, never into the work
   rmSync(wt, { recursive: true });
   rmSync(p.dir, { recursive: true });
 });
+
+// A repo with one committed file per name, and a branch `some-branch`, for the main-agent rules.
+function guardRepo(t, files = ['f', 'Lib/_weakrefset.py']) {
+  const dir = mkdtempSync(join(tmpdir(), 'git-guard-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const g = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main');
+  for (const f of files) {
+    mkdirSync(join(dir, f, '..'), { recursive: true });
+    writeFileSync(join(dir, f), 'committed\n');
+  }
+  g('add', '.');
+  g('commit', '-qm', 'init');
+  g('branch', 'some-branch');
+  const edit = (f, text = 'uncommitted fix\n') => writeFileSync(join(dir, f), text);
+  const guard = (command, cwd = dir, agent_type) => builderReason({ agent_type, tool_name: 'Bash', tool_input: { command }, cwd });
+  return { dir, g, edit, guard };
+}
+
+test('the git guard stops the main agent from checking out over an uncommitted file', (t) => {
+  const r = guardRepo(t);
+  assert.equal(r.guard('git checkout Lib/_weakrefset.py'), null);
+  r.edit('Lib/_weakrefset.py');
+  const reason = r.guard('git checkout Lib/_weakrefset.py');
+  assert.match(reason ?? '', /Lib\/_weakrefset\.py/);
+  assert.match(reason, /run-at\.mjs" <ref> \[--with <file>\] -- <cmd>/);
+  assert.match(reason, /ask them to run the command themselves/);
+  r.edit('f');
+  assert.match(r.guard('git checkout main -- f') ?? '', /\bf\b/);
+  assert.match(r.guard('git checkout .') ?? '', /_weakrefset/);
+  assert.equal(r.guard('git checkout some-branch'), null);
+  assert.equal(r.guard('git checkout -b other'), null);
+  assert.equal(r.guard('git status'), null);
+});

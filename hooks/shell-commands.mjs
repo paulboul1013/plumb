@@ -174,11 +174,22 @@ export function program(argv) {
 
 const GIT_OPTIONS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--super-prefix']);
 
-// For a git argv, return [subcommand, ...its args] after git's global options, or null if it is not git.
-export function gitSubcommand(argv) {
+// For a git argv, return { globals, args }: git's global options as written, and [subcommand, ...its args]
+// after them. Null if it is not git or names no subcommand.
+export function gitInvocation(argv) {
   const a = program(argv);
   if (a[0] !== 'git') return null;
+  const globals = [];
   let k = 1;
-  while (k < a.length && a[k].startsWith('-')) k += GIT_OPTIONS_WITH_VALUE.has(a[k]) ? 2 : 1;
-  return k < a.length ? a.slice(k) : null;
+  while (k < a.length && a[k].startsWith('-')) {
+    const n = GIT_OPTIONS_WITH_VALUE.has(a[k]) ? 2 : 1;
+    globals.push(...a.slice(k, k + n));
+    k += n;
+  }
+  return k < a.length ? { globals, args: a.slice(k) } : null;
+}
+
+// For a git argv, return [subcommand, ...its args] after git's global options, or null if it is not git.
+export function gitSubcommand(argv) {
+  return gitInvocation(argv)?.args ?? null;
 }

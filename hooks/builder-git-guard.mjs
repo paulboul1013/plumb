@@ -1,8 +1,12 @@
 #!/usr/bin/env node
-// PreToolUse guard: a plumb-builder must not rewrite or discard working-tree state,
-// because a worktree can fall back to the parent's checkout and sweep up its uncommitted work.
+// PreToolUse guard against git commands that discard uncommitted work.
+// A plumb-builder may not rewrite or discard working-tree state at all, because a worktree can fall back
+// to the parent's checkout and sweep up its uncommitted work. Every other agent is stopped only when git,
+// asked in the command's own repo, says the command would lose uncommitted content.
 import { readFileSync } from 'node:fs';
-import { commands, gitSubcommand } from './shell-commands.mjs';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { commands, gitInvocation } from './shell-commands.mjs';
 import { isMain } from '../scripts/entry.mjs';
 
 // Each rule gets git's subcommand and its arguments, after git's global options.
@@ -15,15 +19,92 @@ const DESTRUCTIVE = {
   switch: (args) => args.some((a) => a === '-f' || a === '--force' || a === '--discard-changes'),
 };
 
+const RUN_AT = 'node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs"';
+
+// Run git in `dir` and return its stdout, or null when git fails, so a broken probe never blocks.
+function git(dir, globals, args) {
+  try {
+    return execFileSync('git', [...globals, '--no-optional-locks', ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 10000,
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    });
+  } catch {
+    return null;
+  }
+}
+
+// Paths under `pathspecs` with uncommitted changes, from `git status -z`, or null when git fails.
+function dirtyPaths(dir, globals, pathspecs, untracked = 'no') {
+  const out = git(dir, globals, ['status', '--porcelain=v1', '-z', `--untracked-files=${untracked}`, '--', ...pathspecs]);
+  if (out === null) return null;
+  const paths = [];
+  const entries = out.split('\0');
+  for (let k = 0; k < entries.length; k++) {
+    if (!entries[k]) continue;
+    paths.push(entries[k].slice(3));
+    if (/^[RC]/.test(entries[k])) k++;
+  }
+  return paths;
+}
+
+// Split a subcommand's arguments into options and operands, given the options that take a separate value.
+// `--` ends the options; `dashdash` is true when it was written.
+function operands(args, valueOptions) {
+  const options = [];
+  const positional = [];
+  let dashdash = -1;
+  for (let k = 0; k < args.length; k++) {
+    const a = args[k];
+    if (a === '--') { dashdash = positional.length; positional.push(...args.slice(k + 1)); break; }
+    if (a.startsWith('-') && a !== '-') {
+      options.push(a);
+      if (valueOptions.includes(a)) options.push(args[++k]);
+    } else positional.push(a);
+  }
+  return { options, positional, dashdash };
+}
+
+const hasShort = (options, letter) => options.some((o) => new RegExp(`^-[a-zA-Z]*${letter}`).test(o));
+
+// For a non-builder, return what the command would lose: a list of paths, or [] for nothing. Null when unsure.
+const LOSES = {
+  checkout(args, dir, globals) {
+    const { options, positional, dashdash } = operands(args, ['-b', '-B', '--orphan', '--conflict']);
+    if (options.some((o) => ['-b', '-B', '--orphan'].includes(o))) return [];
+    // With `<tree-ish> --`, git also overwrites untracked files that the tree-ish holds.
+    const pathspecs = dashdash < 0 ? positional : positional.slice(dashdash);
+    if (!pathspecs.length) return [];
+    return dirtyPaths(dir, globals, pathspecs, dashdash > 0 ? 'all' : 'no');
+  },
+};
+
+function reasonFor(sub, lost) {
+  const shown = lost.slice(0, 10).join(', ') + (lost.length > 10 ? `, and ${lost.length - 10} more` : '');
+  return `\`git ${sub}\` would discard uncommitted changes in ${shown}. ` +
+    `To run something against another ref, use \`${RUN_AT} <ref> [--with <file>] -- <cmd>\` instead of swapping files; ` +
+    'it runs in a throwaway worktree and leaves this checkout alone. ' +
+    'If the user asked to discard these changes, ask them to run the command themselves.';
+}
+
 export function blockReason(input) {
-  if (!/plumb-builder$/.test(input.agent_type ?? '')) return null;
   if (input.tool_name !== 'Bash') return null;
+  const isBuilder = /plumb-builder$/.test(input.agent_type ?? '');
+  let dir = input.cwd || process.cwd();
   for (const argv of commands(String(input.tool_input?.command ?? ''))) {
-    const [sub, ...args] = gitSubcommand(argv) ?? [];
-    if (!DESTRUCTIVE[sub]?.(args)) continue;
-    return `plumb-builder may not run \`git ${sub}\`: it can discard or hide uncommitted work in a shared checkout. ` +
-      'To run something against the base, use `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs" <base> -- <command>`, ' +
-      'which runs it in a throwaway worktree and leaves this checkout alone.';
+    const call = gitInvocation(argv);
+    if (!call) continue;
+    const [sub, ...args] = call.args;
+    if (isBuilder) {
+      if (!DESTRUCTIVE[sub]?.(args)) continue;
+      return `plumb-builder may not run \`git ${sub}\`: it can discard or hide uncommitted work in a shared checkout. ` +
+        `To run something against the base, use \`${RUN_AT} <base> -- <command>\`, ` +
+        'which runs it in a throwaway worktree and leaves this checkout alone.';
+    }
+    const lost = LOSES[sub]?.(args, dir, call.globals);
+    if (lost?.length) return reasonFor(sub, lost);
   }
   return null;
 }
