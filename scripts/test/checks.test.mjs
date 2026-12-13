@@ -283,6 +283,7 @@ test('review-diff fails on a bad ref and on an empty change', () => {
 
 const reviewDiffCli = fileURLToPath(new URL('../review-diff.mjs', import.meta.url));
 const runReviewDiff = (cwd, ...args) => spawnSync('node', [reviewDiffCli, ...args], { cwd, encoding: 'utf8' });
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const listing = (dir) => readdirSync(dir, { recursive: true }).sort();
 
 function plainDirWithIgnoredFile() {
@@ -324,9 +325,42 @@ test('review-diff --all in a repo shows committed, modified, and untracked files
   const r = runReviewDiff(dir, '--all');
   assert.equal(r.status, 0, r.stderr);
   for (const [file, line] of [['committed.txt', 'unchanged'], ['kept.txt', 'edited, not committed'], ['new.txt', 'brand new file']]) {
-    assert.match(r.stdout, new RegExp(`--- /dev/null\\n\\+\\+\\+ b/${file.replace('.', '\\.')}\\n@@[^\\n]*\\n(\\+[^\\n]*\\n)*\\+${line}`));
+    assert.match(r.stdout, new RegExp(`--- /dev/null\\n\\+\\+\\+ b/${escape(file)}\\n@@[^\\n]*\\n(\\+[^\\n]*\\n)*\\+${line}`));
   }
-  assert.deepEqual(reviewDiff(null, { cwd: dir, all: true, filesOnly: true }).trim().split('\n').sort(), ['committed.txt', 'kept.txt', 'new.txt']);
+  // A tracked file deleted from disk has nothing to show, so it is skipped, and a subdirectory still sees the whole repo.
+  execFileSync('rm', [join(dir, 'committed.txt')]);
+  mkdirSync(join(dir, 'sub'));
+  for (const cwd of [dir, join(dir, 'sub')]) {
+    const files = runReviewDiff(cwd, '--all', '--files');
+    assert.equal(files.status, 0, files.stderr);
+    assert.deepEqual(files.stdout.trim().split('\n').sort(), ['kept.txt', 'new.txt'], cwd);
+  }
+});
+
+test('review-diff --all lists a symlink as one entry, without following it, and keeps non-ASCII names', () => {
+  const { dir } = repoWithUncommittedWork();
+  execFileSync('ln', ['-s', '.', join(dir, 'self')]);
+  execFileSync('ln', ['-s', 'kept.txt', join(dir, 'link')]);
+  writeFileSync(join(dir, '中文.txt'), '你好\n');
+  const files = runReviewDiff(dir, '--all', '--files');
+  assert.equal(files.status, 0, files.stderr);
+  assert.deepEqual(files.stdout.trim().split('\n').sort(), ['kept.txt', 'link', 'new.txt', 'self', '中文.txt']);
+  assert.match(runReviewDiff(dir, '--all').stdout, /\+\+\+ b\/中文\.txt\n@@[^\n]*\n\+你好/);
+});
+
+test('review-diff --all lists the files of a nested repo and leaves no temp dir behind', () => {
+  const dir = plainDirWithIgnoredFile();
+  const inner = join(dir, 'vendor/inner');
+  mkdirSync(inner, { recursive: true });
+  execFileSync('git', ['init', '-q', inner]);
+  writeFileSync(join(inner, 'z.txt'), 'zeta\n');
+  const temp = mkdtempSync(join(tmpdir(), 'review-diff-tmp-'));
+  const run = (...args) => spawnSync('node', [reviewDiffCli, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, TMPDIR: temp } });
+  const files = run('--all', '--files');
+  assert.equal(files.status, 0, files.stderr);
+  assert.deepEqual(files.stdout.trim().split('\n').sort(), ['.gitignore', 'a.txt', 'sub/b.txt', 'vendor/inner/z.txt']);
+  assert.match(run('--all').stdout, /\+\+\+ b\/vendor\/inner\/z\.txt\n@@[^\n]*\n\+zeta/);
+  assert.deepEqual(readdirSync(temp), []);
 });
 
 test('review-diff outside a repo suggests --all, and rejects a ref with --all', () => {

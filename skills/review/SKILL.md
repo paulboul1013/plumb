@@ -19,7 +19,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/review-diff.mjs" <ref>
 
 It covers commits since `<ref>`, staged and unstaged edits, and new untracked files, so work that is not committed yet still gets reviewed. Do not hand reviewers `git diff <ref>...HEAD`: it sees commits only, and returns nothing for uncommitted work. Run the command once here. It fails on a bad ref or an empty change, so the problem shows up now, not inside the subagents. Add `--files` for the list of changed paths. Note `git log <ref>..HEAD --oneline`.
 
-Outside a git repo there is no ref, so run `review-diff.mjs --all` instead, which shows every file as new. Never run `git init` or commit just to get a fixed point.
+Outside a git repo there is no ref, so run `review-diff.mjs --all` instead, which shows every file as new, including the files of a nested repo, and also fails when there is nothing to review. Never run `git init` or commit just to get a fixed point.
 
 ## 2. Gather the sources
 
