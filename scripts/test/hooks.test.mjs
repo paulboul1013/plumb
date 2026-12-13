@@ -282,3 +282,15 @@ test('the git guard stops a worktree restore over an uncommitted file, but not a
   assert.equal(r.guard('git restore --staged f'), null);
   assert.equal(r.guard('git restore -S f'), null);
 });
+
+test('the git guard stops a hard reset or forced switch only when tracked changes would be lost', (t) => {
+  const r = guardRepo(t);
+  const forced = ['git reset --hard', 'git reset --hard HEAD~0', 'git checkout -f some-branch', 'git checkout --force main', 'git switch -f some-branch', 'git switch --discard-changes main'];
+  for (const c of forced) assert.equal(r.guard(c), null, c);
+  writeFileSync(join(r.dir, 'untracked'), 'x\n');
+  for (const c of forced) assert.equal(r.guard(c), null, c);
+  r.edit('f');
+  for (const c of forced) assert.match(r.guard(c) ?? '', /the working tree/, c);
+  assert.equal(r.guard('git reset --soft HEAD'), null);
+  assert.equal(r.guard('git switch some-branch'), null);
+});

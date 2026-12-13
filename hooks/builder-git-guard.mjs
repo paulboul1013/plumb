@@ -68,11 +68,19 @@ function operands(args, valueOptions) {
 }
 
 const hasShort = (options, letter) => options.some((o) => new RegExp(`^-[a-zA-Z]*${letter}`).test(o));
+const listed = (paths) => paths.slice(0, 10).join(', ') + (paths.length > 10 ? `, and ${paths.length - 10} more` : '');
+
+// A command that overwrites every tracked file loses whatever tracked change the tree holds.
+function wholeTree(dir, globals) {
+  const paths = dirtyPaths(dir, globals, []);
+  return paths?.length ? [`the working tree (${listed(paths)})`] : paths;
+}
 
 // For a non-builder, return what the command would lose: a list of paths, or [] for nothing. Null when unsure.
 const LOSES = {
   checkout(args, dir, globals) {
     const { options, positional, dashdash } = operands(args, ['-b', '-B', '--orphan', '--conflict']);
+    if (options.includes('--force') || hasShort(options, 'f')) return wholeTree(dir, globals);
     if (options.some((o) => ['-b', '-B', '--orphan'].includes(o))) return [];
     // With `<tree-ish> --`, git also overwrites untracked files that the tree-ish holds.
     const pathspecs = dashdash < 0 ? positional : positional.slice(dashdash);
@@ -88,11 +96,16 @@ const LOSES = {
     const source = options.some((o) => o === '-s' || o === '--source' || o.startsWith('--source=') || /^-[a-zA-Z]*s/.test(o));
     return dirtyPaths(dir, globals, positional, source ? 'all' : 'no');
   },
+  reset: (args, dir, globals) => (args.includes('--hard') ? wholeTree(dir, globals) : []),
+  switch(args, dir, globals) {
+    const { options } = operands(args, ['-c', '-C', '--orphan', '--conflict']);
+    const forced = options.some((o) => o === '--force' || o === '--discard-changes') || hasShort(options, 'f');
+    return forced ? wholeTree(dir, globals) : [];
+  },
 };
 
 function reasonFor(sub, lost) {
-  const shown = lost.slice(0, 10).join(', ') + (lost.length > 10 ? `, and ${lost.length - 10} more` : '');
-  return `\`git ${sub}\` would discard uncommitted changes in ${shown}. ` +
+  return `\`git ${sub}\` would discard uncommitted changes in ${listed(lost)}. ` +
     `To run something against another ref, use \`${RUN_AT} <ref> [--with <file>] -- <cmd>\` instead of swapping files; ` +
     'it runs in a throwaway worktree and leaves this checkout alone. ' +
     'If the user asked to discard these changes, ask them to run the command themselves.';
