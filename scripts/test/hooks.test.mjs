@@ -331,3 +331,15 @@ test('the git guard never runs config from the command while it probes', (t) => 
   assert.equal(existsSync(marker), false);
   assert.equal(r.guard('git --git-dir=elsewhere checkout f'), null, 'another git dir is ambiguous, so allow');
 });
+
+test('the builder guard blocks git checkout <path> without --, even on a clean file', (t) => {
+  const r = guardRepo(t);
+  const asBuilder = (command) => r.guard(command, r.dir, 'plumb:plumb-builder');
+  r.g('branch', 'f');
+  for (const c of ['git checkout Lib/_weakrefset.py', 'git checkout main Lib/_weakrefset.py', 'git checkout f', 'git checkout no-such-thing', 'git -C . checkout Lib']) {
+    assert.match(asBuilder(c) ?? '', /may not run `git checkout`/, c);
+  }
+  for (const c of ['git checkout some-branch', 'git checkout -', 'git checkout HEAD~0', 'git checkout -b x', 'git checkout -q main']) {
+    assert.equal(asBuilder(c), null, c);
+  }
+});

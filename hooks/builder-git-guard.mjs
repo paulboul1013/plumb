@@ -3,7 +3,7 @@
 // A plumb-builder may not rewrite or discard working-tree state at all, because a worktree can fall back
 // to the parent's checkout and sweep up its uncommitted work. Every other agent is stopped only when git,
 // asked in the command's own repo, says the command would lose uncommitted content.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { commands, gitInvocation } from './shell-commands.mjs';
@@ -15,7 +15,8 @@ const DESTRUCTIVE = {
   restore: () => true,
   clean: () => true,
   reset: (args) => args.includes('--hard'),
-  checkout: (args) => args.includes('--') || args.includes('.') || args.some((a) => a === '-f' || a === '--force'),
+  checkout: (args, dir) => args.includes('--') || args.includes('.') || args.some((a) => a === '-f' || a === '--force') ||
+    checkoutNamesPaths(args, dir),
   switch: (args) => args.some((a) => a === '-f' || a === '--force' || a === '--discard-changes'),
 };
 
@@ -67,6 +68,8 @@ function operands(args, valueOptions) {
   return { options, positional, dashdash };
 }
 
+const CHECKOUT_CREATE = ['-b', '-B', '--orphan'];
+const CHECKOUT_VALUE_OPTIONS = [...CHECKOUT_CREATE, '--conflict'];
 const hasShort = (options, letter) => options.some((o) => new RegExp(`^-[a-zA-Z]*${letter}`).test(o));
 const listed = (paths) => paths.slice(0, 10).join(', ') + (paths.length > 10 ? `, and ${paths.length - 10} more` : '');
 
@@ -91,12 +94,25 @@ function cd(dir, argv) {
   return resolve(dir, target);
 }
 
+// Whether a `git checkout` without `--` names files rather than only a branch or commit.
+// When an operand could be both, or git cannot tell in `dir`, count it as a file.
+function checkoutNamesPaths(args, dir) {
+  const { options, positional } = operands(args, CHECKOUT_VALUE_OPTIONS);
+  if (options.some((o) => CHECKOUT_CREATE.includes(o)) || positional.length > 1) return positional.length > 1;
+  const [op] = positional;
+  if (op === undefined || op === '-') return false;
+  if (dir === null) return true;
+  const isRef = git(dir, ['rev-parse', '--verify', '-q', `${op}^{commit}`]) !== null;
+  const isPath = existsSync(resolve(dir, op)) || git(dir, ['ls-files', '--error-unmatch', '--', op]) !== null;
+  return isPath || !isRef;
+}
+
 // For a non-builder, return what the command would lose: a list of paths, or [] for nothing. Null when unsure.
 const LOSES = {
   checkout(args, dir) {
-    const { options, positional, dashdash } = operands(args, ['-b', '-B', '--orphan', '--conflict']);
+    const { options, positional, dashdash } = operands(args, CHECKOUT_VALUE_OPTIONS);
     if (options.includes('--force') || hasShort(options, 'f')) return wholeTree(dir);
-    if (options.some((o) => ['-b', '-B', '--orphan'].includes(o))) return [];
+    if (options.some((o) => CHECKOUT_CREATE.includes(o))) return [];
     // With `<tree-ish> --`, git also overwrites untracked files that the tree-ish holds.
     const pathspecs = dashdash < 0 ? positional : positional.slice(dashdash);
     if (!pathspecs.length) return [];
@@ -161,13 +177,13 @@ export function blockReason(input) {
     const call = gitInvocation(argv);
     if (!call) continue;
     const [sub, ...args] = call.args;
+    const cwd = dir === null ? null : gitDir(dir, call.globals);
     if (isBuilder) {
-      if (!DESTRUCTIVE[sub]?.(args)) continue;
+      if (!DESTRUCTIVE[sub]?.(args, cwd)) continue;
       return `plumb-builder may not run \`git ${sub}\`: it can discard or hide uncommitted work in a shared checkout. ` +
         `To run something against the base, use \`${RUN_AT} <base> -- <command>\`, ` +
         'which runs it in a throwaway worktree and leaves this checkout alone.';
     }
-    const cwd = dir === null ? null : gitDir(dir, call.globals);
     const lost = cwd === null ? null : LOSES[sub]?.(args, cwd);
     if (lost?.length) return reasonFor(sub, lost);
   }
