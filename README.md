@@ -259,6 +259,7 @@ Epic 車道的流程:
 ```bash
 node scripts/check-plugin.mjs        # frontmatter、連結、user-invoked 引用方式、路由清單、禁止長破折號、詞彙表檔名寫死、只看 commit 的 review diff
 node scripts/review-diff.mjs <ref>   # review 要看的完整 diff:commit、未 commit 的修改、新檔案
+node scripts/review-diff.mjs --all   # 不在 git repo 裡也能用,把每個檔案都當新檔案列出,不必為了 review 去 git init
 node scripts/record.mjs <slug> <name> -- <command>   # 跑驗證指令並存成證據檔 .plumb/<slug>/evidence/<時間>-<name>.log,記下 commit、diff 摘要和 exit code
 node scripts/record.mjs <slug> <name> --note         # 把 stdin(review 報告、截圖路徑)存成同樣的證據檔
 node scripts/record.mjs --digest                     # 印出工作樹對 HEAD 的 diff 摘要,reviewer 拿它比對證據檔的 diff 行

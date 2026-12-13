@@ -11,13 +11,15 @@ Each axis runs in its own subagent so one axis cannot mask another. Code that fo
 
 ## 1. Pin the fixed point
 
-Use the ref the user or lane gave (a SHA, branch, tag, or `main`). The diff command is always:
+Use the ref the user or lane gave (a SHA, branch, tag, or `main`). Inside a git repo, the diff command is always:
 
 ```
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/review-diff.mjs" <ref>
 ```
 
 It covers commits since `<ref>`, staged and unstaged edits, and new untracked files, so work that is not committed yet still gets reviewed. Do not hand reviewers `git diff <ref>...HEAD`: it sees commits only, and returns nothing for uncommitted work. Run the command once here. It fails on a bad ref or an empty change, so the problem shows up now, not inside the subagents. Add `--files` for the list of changed paths. Note `git log <ref>..HEAD --oneline`.
+
+Outside a git repo there is no ref, so run `review-diff.mjs --all` instead, which shows every file as new. Never run `git init` or commit just to get a fixed point.
 
 ## 2. Gather the sources
 
@@ -81,5 +83,5 @@ At Light rigor no reviewer is spawned, so nothing is logged.
 Run `prove` again. At Light rigor, read your own diff and stop there. If the repo has a build, first confirm it succeeds at the new head: a failed build can leave an old artifact in place that still passes. Then match the verification to the fix, measured since the reviewed commit:
 
 - New behavior, a redesign, or a large new diff gets `review` again.
-- A minor fix, including a rename, gets one `plumb:plumb-reviewer` on `review-diff.mjs <reviewed commit>`, given the findings the fix claims to close as claims to check. If the reviewed work was uncommitted, give the verifier the whole diff.
+- A minor fix, including a rename, gets one `plumb:plumb-reviewer` on `review-diff.mjs <reviewed commit>`, given the findings the fix claims to close as claims to check. If the reviewed work was uncommitted, give the verifier the whole diff. If the review used `--all`, give the verifier `review-diff.mjs --all` again.
 - A change that alters no behavior or instruction, such as a typo or a comment, gets no reviewer.
