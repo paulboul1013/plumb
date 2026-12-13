@@ -22,7 +22,8 @@ export function blockReason(input) {
     const [sub, ...args] = gitSubcommand(argv) ?? [];
     if (!DESTRUCTIVE[sub]?.(args)) continue;
     return `plumb-builder may not run \`git ${sub}\`: it can discard or hide uncommitted work in a shared checkout. ` +
-      'To run something against the base, use `git worktree add <tmp-dir> <base>` and run it there.';
+      'To run something against the base, use `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs" <base> -- <command>`, ' +
+      'which runs it in a throwaway worktree and leaves this checkout alone.';
   }
   return null;
 }

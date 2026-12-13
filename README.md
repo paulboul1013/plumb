@@ -118,7 +118,7 @@ claude plugin install plumb@plumb-local
 - **SessionStart**:注入路由指令,讓 agent 在任何程式變更前先呼叫 `plumb` skill。
 - **Stop(完成閘門)**:只在已跑過 `/plumb:setup`(有 `docs/agents/plumb.md` 或 `.plumb/`)的 repo 生效。工作目錄有未 commit 的變更時,第一次停止會被擋下一次,要求 agent 補印車道與嚴謹度、確認每個步驟完成或寫明跳過理由,並在 Standard 或 Strict 時跑 `review`;如果這些變更是修正已 review 過的改動,就改照 `review` 的 Verify fixes 一節驗證。同一個工作目錄狀態只擋一次,第二次停止一定放行,所以不會無限循環。
 
-- **PreToolUse(builder git 防護)**:只對 `plumb-builder` 子代理生效。它執行 `git stash`、`git reset --hard`、`git checkout -- <路徑>`、`git restore`、`git clean` 會被擋下,並提示改用 `git worktree add` 對照原始版本。主代理和其他子代理不受影響。builder 本身也設定在獨立的 worktree 工作。
+- **PreToolUse(builder git 防護)**:只對 `plumb-builder` 子代理生效。它執行 `git stash`、`git reset --hard`、`git checkout -- <路徑>`、`git restore`、`git clean` 會被擋下,並提示改用 `scripts/run-at.mjs` 在暫時的 worktree 對照原始版本。主代理和其他子代理不受影響。builder 本身也設定在獨立的 worktree 工作。
 
 - **PreToolUse(PR 發佈防護)**:擋下 `gh pr edit --body`,以及把 `gh pr comment` 和 `git push`、`git commit`、`gh api ... PATCH` 串在同一個指令裡的寫法,並提示改用 `scripts/pr-publish.mjs`。這個腳本會先檢查未填的佔位符、中文、AI 標註和失效的圖片網址,更新內文後讀回比對,最後才送留言。這些檢查假設 PR 全英文且不加 AI 標註,所有用這個外掛的 repo 都適用。
 
@@ -262,6 +262,7 @@ node scripts/review-diff.mjs <ref>   # review 要看的完整 diff:commit、未 
 node scripts/record.mjs <slug> <name> -- <command>   # 跑驗證指令並存成證據檔 .plumb/<slug>/evidence/<時間>-<name>.log,記下 commit、diff 摘要和 exit code
 node scripts/record.mjs <slug> <name> --note         # 把 stdin(review 報告、截圖路徑)存成同樣的證據檔
 node scripts/record.mjs --digest                     # 印出工作樹對 HEAD 的 diff 摘要,reviewer 拿它比對證據檔的 diff 行
+node scripts/run-at.mjs <ref> [--with <路徑>] -- <command>   # 在暫時的 worktree 裡對某個 ref 跑指令,--with 帶入工作目錄的檔案(例如新測試),--tree 改用目前工作樹的快照;跑完一定移除 worktree,不動到工作目錄、index 和 HEAD
 node scripts/failure-log.mjs add --context <t> --cause <t> --fix <t> [--lane L] [--skill S] [--tag T]   # agent 修正自己的錯時記一筆到跨 repo 的 ~/.plumb/failures.jsonl,自動填時間、repo、branch、commit 和 session
 node scripts/failure-log.mjs list [--here | --repo <字串>] [--since YYYY-MM-DD] [--open] [--json]   # 列出記過的錯,新的在前;--open 只列還沒變成檢查的
 node scripts/failure-log.mjs encode <id> --by <commit 或檔案>   # 標記某筆錯已經變成檢查,之後的 retro 不再列出

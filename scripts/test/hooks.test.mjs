@@ -68,7 +68,7 @@ test('the publish guard ignores the command text inside data and catches the for
 test('the builder guard blocks the git stash a plumb-builder ran, and nothing else', () => {
   const call = (command, agentType) => builderReason({ agent_type: agentType, agent_id: agentType && 'a1', tool_name: 'Bash', tool_input: { command } });
   // The command the builder ran on the shared checkout.
-  assert.match(call('git stash && npm run mocha; git stash pop', 'plumb:plumb-builder'), /git worktree add/);
+  assert.match(call('git stash && npm run mocha; git stash pop', 'plumb:plumb-builder'), /run-at\.mjs/);
   for (const c of ['git reset --hard HEAD', 'git checkout -- public/js/cover.js', 'git restore .', 'git clean -fd']) assert.ok(call(c, 'plumb:plumb-builder'), c);
   for (const c of ['git status', 'git diff HEAD', 'git checkout -b feature', 'git commit -m x']) assert.equal(call(c, 'plumb:plumb-builder'), null, c);
   assert.equal(call('git stash', undefined), null);

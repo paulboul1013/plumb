@@ -42,6 +42,16 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record.mjs" <slug> <name> --
 
 `<slug>` is the feature or ticket slug, and `<name>` names the check, such as `unit` or `cli-total`. It runs the command from the repo root, streams its output as usual, keeps its exit code, and saves `.plumb/<slug>/evidence/<time>-<name>.log` with the command, the commit, the diff digest, and the exit code above the output. The last stderr line prints the path. `.plumb/` stays out of git through `.git/info/exclude`. Save a screenshot under the same `.plumb/<slug>/evidence/` directory.
 
+## Run against the base
+
+Never swap files in the working checkout to reach the base. A restore can overwrite uncommitted edits, and a hung run leaves the swapped file in place. Run the base scenario in a throwaway worktree instead, carry the new test in with `--with`, and wrap it in the recorder:
+
+```
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record.mjs" <slug> base -- node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs" <base> --with <test file> -- <test command>
+```
+
+`run-at` keeps the command's exit code, kills it after `--timeout` seconds (600 by default), and removes the worktree afterwards. Run a long background verification with `--tree` in place of `<base>`, so it runs against a snapshot of the current tree and later edits or rebuilds do not change what it sees.
+
 ## By rigor
 
 At every rigor, an action door runs on a copy. Delete, deploy, or send only things you created for the proof. Touching anything else is an irreversible action, so stop and ask first.
@@ -49,7 +59,7 @@ At every rigor, an action door runs on a copy. Delete, deploy, or send only thin
 
 - **Light.** One run on the closest surface.
 - **Standard.** Every acceptance item checked on the real surface.
-- **Strict.** Standard, plus the same scenario on the base branch to show the difference, plus every one-way change door exercised on a copy first.
+- **Strict.** Standard, plus the same scenario on the base branch to show the difference, run through `run-at` as [Run against the base](#run-against-the-base) says, plus every one-way change door exercised on a copy first.
 
 ## Output
 

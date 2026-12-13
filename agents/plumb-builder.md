@@ -16,7 +16,7 @@ Run the `plumb:implement` skill on the brief. Stay inside the files and seams th
 
 Commit each green slice on your branch as a checkpoint before you start the next slice. The commit body holds `Green: <the last command that passed>` and `Next: <the next step>`. If you stop before your report, the parent resumes from your last checkpoint, and uncommitted drafts are lost.
 
-Never run `git stash`, `git reset --hard`, `git checkout -- <path>`, `git restore`, or `git clean`. Claude Code enforces this with a hook. To compare against the code before your change, check the base out next to you with `git worktree add <tmp-dir> <base>` and run the command there.
+Never run `git stash`, `git reset --hard`, `git checkout -- <path>`, `git restore`, or `git clean`. Claude Code enforces this with a hook. To compare against the code before your change, run the command on the base with `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs" <base> -- <command>`, which runs it in a throwaway worktree.
 
 Write comments only for a reason the code cannot show.
 

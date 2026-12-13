@@ -11,7 +11,7 @@ If given a ticket reference, fetch it and state its title before starting. If th
 2. Run `tdd` at those seams, one vertical slice per cycle.
 3. Run the typecheck and the touched test file after each slice. Run the full suite once at the end. The commands are in `docs/agents/plumb.md`. Without it, use what the router inferred, and make the full-suite run the command CI runs. If the full suite fails, classify every failure before you report it:
    - **Yours.** It fails only with your change. Fix it.
-   - **Pre-existing.** It also fails on the base. Check the base out with `git worktree add <tmp-dir> <base>` and run the same test there.
+   - **Pre-existing.** It also fails on the base. Run the same test on the base with `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs" <base> -- <test command>`, which runs it in a throwaway worktree.
    - **Flaky.** It passes when run alone or rerun, or a different test fails on each full run.
 
    Report the counts, then each failure with its class and the command that showed it. Never edit, skip, or delete an unrelated test to turn the suite green.
