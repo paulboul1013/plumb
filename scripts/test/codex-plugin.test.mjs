@@ -76,6 +76,23 @@ test('Codex Bash hooks keep the PR publishing guard', (t) => {
   assert.match(denied.stderr, /pr-publish\.mjs/);
 });
 
+test('Codex Bash hooks stop a checkout over an uncommitted file in the payload cwd', (t) => {
+  const { cwd, call } = fixture(t);
+  const g = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
+  g('init', '-q');
+  writeFileSync(join(cwd, 'fix.py'), 'committed\n');
+  g('add', '.');
+  g('commit', '-qm', 'init');
+  const checkout = { tool_name: 'Bash', tool_input: { command: 'git checkout fix.py' } };
+  const guard = (results) => results.find((r) => r.status !== 0) ?? results.at(-1);
+  assert.equal(guard(call('PreToolUse', checkout)).status, 0);
+  writeFileSync(join(cwd, 'fix.py'), 'uncommitted fix\n');
+  const denied = guard(call('PreToolUse', checkout));
+  assert.equal(denied.status, 2);
+  assert.match(denied.stderr, /fix\.py/);
+  assert.match(denied.stderr, /run-at\.mjs/);
+});
+
 test('Codex PostToolUse reads labels back after gh adds them', (t) => {
   const { call } = fixture(t);
   const bin = mkdtempSync(join(tmpdir(), 'plumb gh '));

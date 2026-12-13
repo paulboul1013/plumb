@@ -32,6 +32,10 @@
           {
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/hooks/pr-publish-guard.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/builder-git-guard.mjs\""
           }
         ]
       }
