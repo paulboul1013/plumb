@@ -81,16 +81,16 @@ export function reviewDiff(ref, { cwd = process.cwd(), filesOnly = false } = {})
   const ok = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd });
   if (ok.status !== 0) throw new Error(`"${ref}" is not a commit in ${cwd}`);
   const base = git(['merge-base', ref, 'HEAD'], cwd).trim();
-  const untracked = git(['ls-files', '--others', '--exclude-standard'], cwd).split('\n').filter(Boolean);
+  const untracked = paths(git(['ls-files', '-z', '--others', '--exclude-standard'], cwd));
 
   if (filesOnly) {
-    const tracked = git(['diff', '--name-only', base], cwd).split('\n').filter(Boolean);
+    const tracked = paths(git(['diff', '-z', '--name-only', base], cwd));
     const files = [...new Set([...tracked, ...untracked])];
     if (!files.length) throw new Error(`nothing to review since ${ref}`);
     return files.join('\n') + '\n';
   }
 
-  const out = git(['diff', base], cwd) + asAdded(untracked, cwd);
+  const out = git(['-c', 'core.quotePath=false', 'diff', base], cwd) + asAdded(untracked, cwd);
   if (!out.trim()) throw new Error(`nothing to review since ${ref}`);
   return out;
 }

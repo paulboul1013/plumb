@@ -273,6 +273,21 @@ test('review-diff includes uncommitted edits and untracked files that ...HEAD mi
   assert.deepEqual(reviewDiff('main', { cwd: dir, filesOnly: true }).trim().split('\n').sort(), ['kept.txt', 'new.txt']);
 });
 
+test('review-diff shows new and changed files with non-ASCII names by their real names', () => {
+  const { dir, g } = repoWithUncommittedWork();
+  writeFileSync(join(dir, '已提交.txt'), '舊\n');
+  g('add', '已提交.txt'); g('commit', '-q', '-m', 'cjk');
+  writeFileSync(join(dir, '已提交.txt'), '新\n');
+  writeFileSync(join(dir, '中文.txt'), '你好\n');
+  const diff = reviewDiff('main', { cwd: dir });
+  assert.match(diff, /\+\+\+ b\/中文\.txt\n@@[^\n]*\n\+你好/);
+  assert.match(diff, /\+\+\+ b\/已提交\.txt\n/);
+  assert.deepEqual(reviewDiff('main', { cwd: dir, filesOnly: true }).trim().split('\n').sort(), ['kept.txt', 'new.txt', '中文.txt', '已提交.txt'].sort());
+  // record.mjs hashes this diff, so an edit to the new file must change it.
+  writeFileSync(join(dir, '中文.txt'), '改過了\n');
+  assert.notEqual(reviewDiff('main', { cwd: dir }), diff);
+});
+
 test('review-diff fails on a bad ref and on an empty change', () => {
   const { dir, g } = repoWithUncommittedWork();
   assert.throws(() => reviewDiff('no-such-ref', { cwd: dir }), /is not a commit/);
