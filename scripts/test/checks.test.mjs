@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { checkTickets } from '../check-tickets.mjs';
 import { checkPlugin } from '../check-plugin.mjs';
 import { reviewDiff } from '../review-diff.mjs';
@@ -175,11 +175,21 @@ test('a user-invoked skill needs an explicit-only Codex policy', () => {
   assert.ok(checkPlugin(dir).some((e) => e.startsWith('skills/retro/agents/openai.yaml:')));
 });
 
+// Every file git sees, tracked or new, so the copy passes the check exactly when the repo does.
 function pluginCopy() {
   const dir = mkdtempSync(join(tmpdir(), 'plugin-'));
-  for (const p of ['skills', 'agents', 'hooks', '.claude-plugin', 'README.md']) cpSync(join(root, p), join(dir, p), { recursive: true });
+  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
+  for (const file of files.split('\0').filter(Boolean)) {
+    if (!existsSync(join(root, file))) continue;
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    cpSync(join(root, file), join(dir, file));
+  }
   return dir;
 }
+
+test('an unedited plugin copy passes the plugin check', () => {
+  assert.deepEqual(checkPlugin(pluginCopy()), []);
+});
 
 test('the plugin check catches a long dash, a bare user-invoked reference, and an unlisted skill', () => {
   const dir = pluginCopy();
@@ -205,7 +215,7 @@ test('the plugin check reads quoted values and CRLF frontmatter as YAML does', (
   const errors = checkPlugin(dir);
   // A quoted retro flag that reads as false would drop this error without a word.
   assert.ok(errors.some((e) => e.startsWith('skills/tdd/SKILL.md') && e.includes('`retro` is user-invoked')), errors.join('\n'));
-  assert.deepEqual(errors.filter((e) => e.startsWith('skills/') && !e.includes('`retro` is user-invoked')), []);
+  assert.deepEqual(errors.filter((e) => !e.includes('`retro` is user-invoked')), []);
 });
 
 test('the plugin check catches a hard-coded GLOSSARY.md and a commits-only review diff', () => {
@@ -223,7 +233,6 @@ test('the plugin check catches a hard-coded GLOSSARY.md and a commits-only revie
 
 test('the plugin check catches an argv entry comparison and a URL pathname in scripts and hooks', () => {
   const dir = pluginCopy();
-  cpSync(join(root, 'scripts'), join(dir, 'scripts'), { recursive: true });
   const meta = 'import.meta' + '.url';
   // The entry check that let `git stash` through a symlinked plugin dir.
   writeFileSync(join(dir, 'hooks/bad-entry.mjs'), `\nif (${meta} === \`file://\${process.argv[1]}\`) {}\n`);
