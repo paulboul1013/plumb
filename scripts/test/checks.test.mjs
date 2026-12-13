@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { checkTickets } from '../check-tickets.mjs';
@@ -279,6 +279,64 @@ test('review-diff fails on a bad ref and on an empty change', () => {
   g('checkout', '-q', '--', 'kept.txt');
   execFileSync('rm', [join(dir, 'new.txt')]);
   assert.throws(() => reviewDiff('main', { cwd: dir }), /nothing to review/);
+});
+
+const reviewDiffCli = fileURLToPath(new URL('../review-diff.mjs', import.meta.url));
+const runReviewDiff = (cwd, ...args) => spawnSync('node', [reviewDiffCli, ...args], { cwd, encoding: 'utf8' });
+const listing = (dir) => readdirSync(dir, { recursive: true }).sort();
+
+function plainDirWithIgnoredFile() {
+  const dir = mkdtempSync(join(tmpdir(), 'norepo-'));
+  mkdirSync(join(dir, 'sub'));
+  writeFileSync(join(dir, 'a.txt'), 'alpha\n');
+  writeFileSync(join(dir, 'sub/b.txt'), 'beta\n');
+  writeFileSync(join(dir, '.gitignore'), 'ignored.txt\n');
+  writeFileSync(join(dir, 'ignored.txt'), 'secret\n');
+  return dir;
+}
+
+test('review-diff --all outside a repo shows every file as added, honors .gitignore, and leaves the dir untouched', () => {
+  const dir = plainDirWithIgnoredFile();
+  const before = listing(dir);
+  const all = runReviewDiff(dir, '--all');
+  assert.equal(all.status, 0, all.stderr);
+  assert.match(all.stdout, /new file mode[\s\S]*\+\+\+ b\/a\.txt\n@@[^\n]*\n\+alpha/);
+  assert.match(all.stdout, /\+\+\+ b\/sub\/b\.txt\n@@[^\n]*\n\+beta/);
+  assert.doesNotMatch(all.stdout, /ignored\.txt\n@@|secret/);
+  const files = runReviewDiff(dir, '--all', '--files');
+  assert.equal(files.status, 0, files.stderr);
+  assert.deepEqual(files.stdout.trim().split('\n').sort(), ['.gitignore', 'a.txt', 'sub/b.txt']);
+  assert.deepEqual(listing(dir), before);
+  assert.ok(!existsSync(join(dir, '.git')));
+});
+
+test('review-diff --all fails on an empty directory', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'empty-'));
+  const r = runReviewDiff(dir, '--all');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /nothing to review/);
+});
+
+test('review-diff --all in a repo shows committed, modified, and untracked files as added', () => {
+  const { dir, g } = repoWithUncommittedWork();
+  writeFileSync(join(dir, 'committed.txt'), 'unchanged\n');
+  g('add', 'committed.txt'); g('commit', '-q', '-m', 'more');
+  const r = runReviewDiff(dir, '--all');
+  assert.equal(r.status, 0, r.stderr);
+  for (const [file, line] of [['committed.txt', 'unchanged'], ['kept.txt', 'edited, not committed'], ['new.txt', 'brand new file']]) {
+    assert.match(r.stdout, new RegExp(`--- /dev/null\\n\\+\\+\\+ b/${file.replace('.', '\\.')}\\n@@[^\\n]*\\n(\\+[^\\n]*\\n)*\\+${line}`));
+  }
+  assert.deepEqual(reviewDiff(null, { cwd: dir, all: true, filesOnly: true }).trim().split('\n').sort(), ['committed.txt', 'kept.txt', 'new.txt']);
+});
+
+test('review-diff outside a repo suggests --all, and rejects a ref with --all', () => {
+  const dir = plainDirWithIgnoredFile();
+  const plain = runReviewDiff(dir, 'HEAD');
+  assert.equal(plain.status, 1);
+  assert.match(plain.stderr, /--all/);
+  const both = runReviewDiff(dir, 'HEAD', '--all');
+  assert.equal(both.status, 2);
+  assert.match(both.stderr, /usage/);
 });
 
 function repoWithWorktree() {
