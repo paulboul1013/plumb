@@ -295,6 +295,13 @@ test('the git guard stops a hard reset or forced switch only when tracked change
   for (const c of forced) assert.match(r.guard(c) ?? '', /the working tree/, c);
   assert.equal(r.guard('git reset --soft HEAD'), null);
   assert.equal(r.guard('git switch some-branch'), null);
+  // A branch name glued to -b or -c is a value, not more flags: the f in "feature" is not --force.
+  for (const c of ['git checkout -bfeature', 'git checkout -Bfix', 'git switch -cfeature']) {
+    assert.equal(r.guard(c), null, c);
+    assert.equal(r.guard(c, r.dir, 'plumb:plumb-builder'), null, `builder: ${c}`);
+  }
+  assert.match(r.guard('git checkout -qf some-branch') ?? '', /the working tree/);
+  assert.ok(r.guard('git checkout -qf some-branch', r.dir, 'plumb:plumb-builder'));
 });
 
 test('the git guard stops a forced clean only when it would remove something', (t) => {

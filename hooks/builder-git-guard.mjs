@@ -15,7 +15,7 @@ const DESTRUCTIVE = {
   restore: () => true,
   clean: () => true,
   reset: (args) => args.includes('--hard'),
-  checkout: (args, dir) => args.includes('--') || args.includes('.') || args.some((a) => a === '-f' || a === '--force') ||
+  checkout: (args, dir) => args.includes('--') || args.includes('.') || args.includes('--force') || hasShort(args, 'f') ||
     checkoutNamesPaths(args, dir),
   switch: (args) => args.some((a) => a === '-f' || a === '--force' || a === '--discard-changes'),
 };
@@ -70,7 +70,16 @@ function operands(args, valueOptions) {
 
 const CHECKOUT_CREATE = ['-b', '-B', '--orphan'];
 const CHECKOUT_VALUE_OPTIONS = [...CHECKOUT_CREATE, '--conflict'];
-const hasShort = (options, letter) => options.some((o) => new RegExp(`^-[a-zA-Z]*${letter}`).test(o));
+// Short options whose value may be glued on, as in -bfeature: the letters after them are the value.
+const SHORT_WITH_VALUE = new Set(['b', 'B', 'c', 'C', 'e', 's']);
+const hasShort = (options, letter) => options.some((o) => {
+  if (!/^-[a-zA-Z]/.test(o)) return false;
+  for (const c of o.slice(1)) {
+    if (c === letter) return true;
+    if (SHORT_WITH_VALUE.has(c)) return false;
+  }
+  return false;
+});
 const listed = (paths) => paths.slice(0, 10).join(', ') + (paths.length > 10 ? `, and ${paths.length - 10} more` : '');
 
 // A command that overwrites every tracked file loses whatever tracked change the tree holds.
@@ -81,7 +90,7 @@ function wholeTree(dir) {
 
 // The directory a git call runs in, from its `-C` options. Its other global options are not passed on,
 // because `-c` can name a command for git to run. Null when `--git-dir` or `--work-tree` points git elsewhere.
-function gitDir(dir, globals) {
+function gitCwd(dir, globals) {
   if (globals.some((g) => /^--(git-dir|work-tree)(=|$)/.test(g))) return null;
   for (let k = 0; k < globals.length; k++) if (globals[k] === '-C') dir = resolve(dir, globals[++k] ?? '');
   return dir;
@@ -124,7 +133,7 @@ const LOSES = {
     const staged = options.includes('--staged') || hasShort(options, 'S');
     if (staged && !worktree) return [];
     if (!positional.length) return [];
-    const source = options.some((o) => o === '-s' || o === '--source' || o.startsWith('--source=') || /^-[a-zA-Z]*s/.test(o));
+    const source = options.includes('--source') || options.some((o) => o.startsWith('--source=')) || hasShort(options, 's');
     return dirtyPaths(dir, positional, source ? 'all' : 'no');
   },
   reset: (args, dir) => (args.includes('--hard') ? wholeTree(dir) : []),
@@ -177,7 +186,7 @@ export function blockReason(input) {
     const call = gitInvocation(argv);
     if (!call) continue;
     const [sub, ...args] = call.args;
-    const cwd = dir === null ? null : gitDir(dir, call.globals);
+    const cwd = dir === null ? null : gitCwd(dir, call.globals);
     if (isBuilder) {
       if (!DESTRUCTIVE[sub]?.(args, cwd)) continue;
       return `plumb-builder may not run \`git ${sub}\`: it can discard or hide uncommitted work in a shared checkout. ` +
