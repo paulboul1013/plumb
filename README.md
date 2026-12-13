@@ -262,7 +262,7 @@ node scripts/review-diff.mjs <ref>   # review 要看的完整 diff:commit、未 
 node scripts/record.mjs <slug> <name> -- <command>   # 跑驗證指令並存成證據檔 .plumb/<slug>/evidence/<時間>-<name>.log,記下 commit、diff 摘要和 exit code
 node scripts/record.mjs <slug> <name> --note         # 把 stdin(review 報告、截圖路徑)存成同樣的證據檔
 node scripts/record.mjs --digest                     # 印出工作樹對 HEAD 的 diff 摘要,reviewer 拿它比對證據檔的 diff 行
-node scripts/run-at.mjs <ref> [--with <路徑>] -- <command>   # 在暫時的 worktree 裡對某個 ref 跑指令,--with 帶入工作目錄的檔案(例如新測試),--tree 改用目前工作樹的快照;跑完一定移除 worktree,不動到工作目錄、index 和 HEAD
+node scripts/run-at.mjs <ref> [--with <路徑>] [--timeout <秒>] [--keep] -- <command>   # 在暫時的 worktree 裡對某個 ref 跑指令,--with 帶入工作目錄的檔案(例如新測試),--tree 改用目前工作樹的快照;預設 600 秒逾時;跑完移除 worktree,加 --keep 才保留;不動到工作目錄、index 和 HEAD
 node scripts/failure-log.mjs add --context <t> --cause <t> --fix <t> [--lane L] [--skill S] [--tag T]   # agent 修正自己的錯時記一筆到跨 repo 的 ~/.plumb/failures.jsonl,自動填時間、repo、branch、commit 和 session
 node scripts/failure-log.mjs list [--here | --repo <字串>] [--since YYYY-MM-DD] [--open] [--json]   # 列出記過的錯,新的在前;--open 只列還沒變成檢查的
 node scripts/failure-log.mjs encode <id> --by <commit 或檔案>   # 標記某筆錯已經變成檢查,之後的 retro 不再列出

@@ -84,7 +84,6 @@ function killGroup(pid, signal) {
   } catch {}
 }
 
-// SIGTERM the command's process group, then SIGKILL whatever is left after a grace period.
 async function stopGroup(pid) {
   if (!groupAlive(pid)) return;
   killGroup(pid, 'SIGTERM');
@@ -115,7 +114,7 @@ export async function runAt(argv, cwd = process.cwd()) {
 
   const cleanup = () => {
     if (opts.keep) {
-      console.error(`run-at: kept worktree at ${dir}`);
+      console.error(`run-at: kept worktree at ${dir}\nrun-at: remove it with: git worktree remove --force ${dir} && rm -rf ${scratch}`);
       rmSync(join(scratch, 'index'), { force: true });
       return;
     }

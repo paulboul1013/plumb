@@ -1,15 +1,19 @@
 import { fileURLToPath } from 'node:url';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 
 const script = fileURLToPath(new URL('../run-at.mjs', import.meta.url));
 
+const leftovers = [];
+after(() => { for (const dir of leftovers) rmSync(dir, { recursive: true, force: true }); });
+
 function repo() {
-  const dir = mkdtempSync(join(tmpdir(), 'run-at-'));
+  const dir = mkdtempSync(join(tmpdir(), 'run-at-test-'));
+  leftovers.push(dir);
   const g = (...args) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: dir, encoding: 'utf8' }).trim();
   g('init', '-q', '-b', 'main');
   writeFileSync(join(dir, 'a.txt'), 'old\n');
@@ -64,7 +68,7 @@ test('--with overlays a new test file from the caller onto the ref', () => {
   assert.equal(run.stdout, 'fresh test\n');
 });
 
-test('the caller checkout, index, and HEAD are untouched (the cpython scenario)', () => {
+test('an uncommitted edit, an untracked file, the index, and HEAD in the caller stay untouched', () => {
   const { dir, g, old } = repo();
   writeFileSync(join(dir, 'a.txt'), 'uncommitted edit\n');
   writeFileSync(join(dir, 'b.txt'), 'untracked\n');
@@ -85,7 +89,13 @@ test('--keep leaves the worktree in place and prints its path', () => {
   assert.ok(existsSync(join(kept, 'a.txt')));
   assert.match(run.stderr, new RegExp(`kept.*${kept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
   assert.equal(worktrees(g).length, 2);
-  g('worktree', 'remove', '--force', kept);
+  writeFileSync(join(kept, 'build.out'), 'untracked output\n');
+  const removal = run.stderr.match(/^run-at: remove it with: (.+)$/m);
+  assert.ok(removal, run.stderr);
+  leftovers.push(dirname(kept));
+  execFileSync('sh', ['-c', removal[1]], { cwd: dir });
+  assert.equal(existsSync(dirname(kept)), false);
+  assert.equal(worktrees(g).length, 1);
 });
 
 test('--tree sees staged, unstaged, and untracked changes without touching the index', () => {
@@ -108,7 +118,7 @@ test('--tree sees staged, unstaged, and untracked changes without touching the i
 
 test('--timeout kills the whole process group, exits 124, and cleans up', () => {
   const { dir, g } = repo();
-  const pidFile = join(dir, '..', `${Date.now()}-grandchild.pid`);
+  const pidFile = join(dir, 'grandchild.pid');
   const grandchild = `const c=require("child_process").spawn("node",["-e","setTimeout(()=>{},60000)"],{stdio:"ignore"});require("fs").writeFileSync(${JSON.stringify(pidFile)},String(c.pid));setTimeout(()=>{},60000)`;
   const run = runAt(dir, ['--timeout', '1', 'HEAD', '--', 'node', '-e', grandchild]);
   assert.equal(run.status, 124, run.stderr);

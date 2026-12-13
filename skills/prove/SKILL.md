@@ -44,13 +44,13 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record.mjs" <slug> <name> --
 
 ## Run against the base
 
-Never swap files in the working checkout to reach the base. A restore can overwrite uncommitted edits, and a hung run leaves the swapped file in place. Run the base scenario in a throwaway worktree instead, carry the new test in with `--with`, and wrap it in the recorder:
+Never swap files in the working checkout to reach the base. A restore can overwrite uncommitted edits, and a hung run leaves the swapped file in place. Run the base scenario in a throwaway worktree instead and wrap it in the recorder. The command can be any scenario, not only a test. When the scenario needs a file the base lacks, such as the new test, carry it in with `--with`:
 
 ```
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record.mjs" <slug> base -- node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs" <base> --with <test file> -- <test command>
 ```
 
-`run-at` keeps the command's exit code, kills it after `--timeout` seconds (600 by default), and removes the worktree afterwards. Run a long background verification with `--tree` in place of `<base>`, so it runs against a snapshot of the current tree and later edits or rebuilds do not change what it sees.
+`run-at` keeps the command's exit code, kills it after `--timeout` seconds (600 by default), and removes the worktree afterwards. To run several commands in one base worktree, add `--keep`, run them in the path it prints, then run the removal command it prints. Run a long background verification with `--tree` in place of `<base>`, so it runs against a snapshot of the current tree and later edits or rebuilds do not change what it sees. The snapshot holds tracked and untracked files but not ignored ones, so build inside it as part of the command.
 
 ## By rigor
 
