@@ -270,3 +270,15 @@ test('the git guard stops the main agent from checking out over an uncommitted f
   assert.equal(r.guard('git checkout -b other'), null);
   assert.equal(r.guard('git status'), null);
 });
+
+test('the git guard stops a worktree restore over an uncommitted file, but not an unstage', (t) => {
+  const r = guardRepo(t);
+  assert.equal(r.guard('git restore f'), null);
+  r.edit('f');
+  assert.match(r.guard('git restore f') ?? '', /\bf\b/);
+  assert.match(r.guard('git restore --source=main -W f') ?? '', /\bf\b/);
+  assert.match(r.guard('git restore -s main --staged --worktree f') ?? '', /\bf\b/);
+  r.g('add', 'f');
+  assert.equal(r.guard('git restore --staged f'), null);
+  assert.equal(r.guard('git restore -S f'), null);
+});

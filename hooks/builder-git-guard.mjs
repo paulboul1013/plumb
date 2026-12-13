@@ -79,6 +79,15 @@ const LOSES = {
     if (!pathspecs.length) return [];
     return dirtyPaths(dir, globals, pathspecs, dashdash > 0 ? 'all' : 'no');
   },
+  restore(args, dir, globals) {
+    const { options, positional } = operands(args, ['-s', '--source']);
+    const worktree = options.includes('--worktree') || hasShort(options, 'W');
+    const staged = options.includes('--staged') || hasShort(options, 'S');
+    if (staged && !worktree) return [];
+    if (!positional.length) return [];
+    const source = options.some((o) => o === '-s' || o === '--source' || o.startsWith('--source=') || /^-[a-zA-Z]*s/.test(o));
+    return dirtyPaths(dir, globals, positional, source ? 'all' : 'no');
+  },
 };
 
 function reasonFor(sub, lost) {
