@@ -142,10 +142,11 @@ test('a SIGTERM to run-at itself stops the command and removes the worktree', as
   const { dir, g } = repo();
   const child = spawn('node', [script, 'HEAD', '--', 'node', '-e', 'setTimeout(()=>{},60000)'], { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
-  await new Promise((started) => child.stderr.on('data', (chunk) => { stderr += chunk; if (/^run-at: .* in /m.test(stderr)) started(); }));
+  const exited = new Promise((done) => child.on('exit', (status) => done(status)));
+  const started = new Promise((ready) => child.stderr.on('data', (chunk) => { stderr += chunk; if (/^run-at: .* in /m.test(stderr)) ready(); }));
+  await Promise.race([started, exited]);
   child.kill('SIGTERM');
-  const code = await new Promise((done) => child.on('exit', (status) => done(status)));
-  assert.equal(code, 143);
+  assert.equal(await exited, 143, stderr);
   assert.equal(existsSync(tempDirOf({ stderr })), false);
   assert.equal(worktrees(g).length, 1);
 });
