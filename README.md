@@ -118,7 +118,7 @@ claude plugin install plumb@plumb-local
 - **SessionStart**:注入路由指令,讓 agent 在任何程式變更前先呼叫 `plumb` skill。
 - **Stop(完成閘門)**:只在已跑過 `/plumb:setup`(有 `docs/agents/plumb.md` 或 `.plumb/`)的 repo 生效。工作目錄有未 commit 的變更時,第一次停止會被擋下一次,要求 agent 補印車道與嚴謹度、確認每個步驟完成或寫明跳過理由,並在 Standard 或 Strict 時跑 `review`;如果這些變更是修正已 review 過的改動,就改照 `review` 的 Verify fixes 一節驗證。同一個工作目錄狀態只擋一次,第二次停止一定放行,所以不會無限循環。
 
-- **PreToolUse(builder git 防護)**:只對 `plumb-builder` 子代理生效。它執行 `git stash`、`git reset --hard`、`git checkout -- <路徑>`、`git restore`、`git clean` 會被擋下,並提示改用 `scripts/run-at.mjs` 在暫時的 worktree 對照原始版本。主代理和其他子代理不受影響。builder 本身也設定在獨立的 worktree 工作。
+- **PreToolUse(git 防護)**:Claude Code 和 Codex 都會執行。對 `plumb-builder` 子代理最嚴格:它執行 `git stash`、`git reset --hard`、`git checkout -- <路徑>`、不加 `--` 的 `git checkout <路徑>`、`git restore`、`git clean` 都會被擋下,並提示改用 `scripts/run-at.mjs` 在暫時的 worktree 對照原始版本。builder 本身也設定在獨立的 worktree 工作。主代理和其他子代理也受保護,但只在指令真的會丟掉未 commit 的內容時才擋:hook 會在指令所在的 repo(依 `cwd`、`git -C` 和前面的 `cd` 判斷)問 git,`git checkout`、`git restore` 碰到有未 commit 變更的路徑,`git reset --hard`、`git checkout -f`、`git switch -f` 遇到有未 commit 的追蹤檔,或強制的 `git clean` 會刪掉檔案時,就擋下並列出會遺失的路徑,提示改用 `scripts/run-at.mjs` 對照其他版本;如果是使用者要求丟掉這些變更,就請使用者自己執行。git 判斷失敗或不在 repo 裡時一律放行。
 
 - **PreToolUse(PR 發佈防護)**:擋下 `gh pr edit --body`,以及把 `gh pr comment` 和 `git push`、`git commit`、`gh api ... PATCH` 串在同一個指令裡的寫法,並提示改用 `scripts/pr-publish.mjs`。這個腳本會先檢查未填的佔位符、中文、AI 標註和失效的圖片網址,更新內文後讀回比對,最後才送留言。這些檢查假設 PR 全英文且不加 AI 標註,所有用這個外掛的 repo 都適用。
 
