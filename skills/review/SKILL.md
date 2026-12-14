@@ -53,6 +53,7 @@ Each is a hint, never a hard rule.
 - **Primitive obsession.** A string or number stands in for a domain concept. Give it a type.
 - **Repeated switch.** The same branch on the same type in several places. One table or one polymorphic call.
 - **Shotgun surgery.** One change forces edits across many files. Gather what changes together.
+- **Symptom-masking guard.** A new guard, retry, swallowed error, fallback, clamped value, or discarded state at the place a failure showed up. Ask whether the state it handles is legitimate. If it should never exist, the guard hides the bug, so find what produced the state.
 - **Speculative generality.** Parameters, hooks, or layers no requirement needs. Delete them.
 - **Middle man.** A module that only forwards. Call the target directly.
 - **Comment as apology.** A comment that explains confusing code instead of the code being clear, or narrates what the next line does. Fix the code and delete the comment. Keep only comments that give a reason the code cannot show. A comment that states a rule of a dependency, platform, vendor, or protocol is such a reason, even when it reads like narration, because the rule lives in that system's docs, not in this repo. Flag it for deletion only with the documentation page or source file that refutes the rule. Otherwise report it as `HOLD`, name where to check, and leave it in place.
