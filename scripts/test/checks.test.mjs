@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { checkTickets } from '../check-tickets.mjs';
@@ -420,6 +420,61 @@ test('uncommitted work holds the worktree', () => {
   const { wt } = repoWithWorktree();
   writeFileSync(join(wt, 'new.txt'), 'x');
   assert.deepEqual(worktreeHolds(wt), ['uncommitted change: ?? new.txt']);
+});
+
+function commitFile(g, cwd, name, body) {
+  writeFileSync(join(cwd, name), body);
+  g(cwd, 'add', name);
+  g(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', name);
+}
+
+for (const flag of ['--skip-worktree', '--assume-unchanged']) {
+  test(`an edit hidden from git status by ${flag} holds the worktree`, () => {
+    const { wt, g } = repoWithWorktree();
+    commitFile(g, wt, 'kept.txt', 'v1\n');
+    writeFileSync(join(wt, 'kept.txt'), 'v2, an edit only this worktree has\n');
+    g(wt, 'update-index', flag, 'kept.txt');
+    assert.equal(g(wt, 'status', '--porcelain'), '');
+    assert.deepEqual(worktreeHolds(wt), ['edit that git status is told to overlook: kept.txt']);
+  });
+}
+
+test('a flagged file that still matches the index or is gone from disk holds nothing', () => {
+  const { wt, g } = repoWithWorktree();
+  commitFile(g, wt, 'same.txt', 'v1\n');
+  commitFile(g, wt, 'gone.txt', 'v1\n');
+  g(wt, 'update-index', '--assume-unchanged', 'same.txt');
+  g(wt, 'update-index', '--skip-worktree', 'gone.txt');
+  rmSync(join(wt, 'gone.txt'));
+  assert.deepEqual(worktreeHolds(wt), []);
+});
+
+function worktreeWithSubmodule() {
+  const { wt, g } = repoWithWorktree();
+  const dir = dirname(wt);
+  const lib = join(dir, 'lib');
+  mkdirSync(lib);
+  g(lib, 'init', '-q');
+  commitFile(g, lib, '.gitignore', '*.log\n');
+  g(wt, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'lib');
+  g(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'add lib');
+  return { wt, g };
+}
+
+test('an ignored file inside an initialized submodule holds the worktree', () => {
+  const { wt } = worktreeWithSubmodule();
+  writeFileSync(join(wt, 'lib', 'notes.log'), 'only here\n');
+  assert.deepEqual(worktreeHolds(wt), ['in submodule lib: ignored file that may exist nowhere else: notes.log']);
+});
+
+test('submodule changes hidden by an ignore setting still hold the worktree', () => {
+  const { wt, g } = worktreeWithSubmodule();
+  g(wt, 'config', 'submodule.lib.ignore', 'all');
+  writeFileSync(join(wt, 'lib', 'draft.txt'), 'x');
+  assert.deepEqual(worktreeHolds(wt), [
+    'uncommitted change:  M lib',
+    'in submodule lib: uncommitted change: ?? draft.txt',
+  ]);
 });
 
 test('a commit only the worktree HEAD reflog reaches holds the worktree', () => {
