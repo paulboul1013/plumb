@@ -304,6 +304,31 @@ test('the git guard stops a hard reset or forced switch only when tracked change
   assert.ok(r.guard('git checkout -qf some-branch', r.dir, 'plumb:plumb-builder'));
 });
 
+test('the git guard sees an assume-unchanged edit that git status hides, and lets a skip-worktree edit through', (t) => {
+  const r = guardRepo(t);
+  r.edit('f');
+  r.g('update-index', '--assume-unchanged', 'f');
+  assert.equal(r.g('status', '--porcelain'), '');
+  for (const c of ['git reset --hard', 'git checkout -f some-branch', 'git switch -f some-branch']) {
+    assert.match(r.guard(c) ?? '', /the working tree \(f\)/, c);
+  }
+  for (const c of ['git checkout f', 'git checkout -- f', 'git restore f', 'git checkout .']) assert.match(r.guard(c) ?? '', /\bf\b/, c);
+  assert.equal(r.guard('git checkout -- Lib/_weakrefset.py'), null);
+  // From a subdirectory, git reports paths both relative to it and to the top.
+  r.edit('Lib/_weakrefset.py');
+  r.g('update-index', '--assume-unchanged', 'Lib/_weakrefset.py');
+  const lib = join(r.dir, 'Lib');
+  assert.match(r.guard('git checkout -- _weakrefset.py', lib) ?? '', /_weakrefset/);
+  assert.match(r.guard('git reset --hard', lib) ?? '', /Lib\/_weakrefset\.py/);
+  assert.match(r.guard('git -C Lib restore _weakrefset.py') ?? '', /_weakrefset/);
+  r.edit('Lib/_weakrefset.py', 'committed\n');
+  // These commands leave a skip-worktree file alone, so its edit is not at risk.
+  r.g('update-index', '--no-assume-unchanged', 'f');
+  r.g('update-index', '--skip-worktree', 'f');
+  assert.equal(r.guard('git reset --hard'), null);
+  assert.equal(r.guard('git checkout -- f'), null);
+});
+
 test('the git guard stops a forced clean only when it would remove something', (t) => {
   const r = guardRepo(t);
   for (const c of ['git clean -fd', 'git clean -xfd', 'git clean --force']) assert.equal(r.guard(c), null, c);

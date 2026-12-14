@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { commands, gitInvocation } from './shell-commands.mjs';
 import { isMain } from '../scripts/entry.mjs';
+import { hiddenEdits } from '../scripts/hidden-edits.mjs';
 
 // Each rule gets git's subcommand and its arguments, after git's global options.
 const DESTRUCTIVE = {
@@ -37,7 +38,9 @@ function git(dir, args) {
   }
 }
 
-// Paths under `pathspecs` with uncommitted changes, from `git status -z`, or null when git fails.
+// Paths under `pathspecs` with uncommitted changes, or null when git fails. `git status -z` hides
+// edits to assume-unchanged files, which checkout, restore, reset and switch overwrite, so those
+// are read separately. Skip-worktree edits survive these commands.
 function dirtyPaths(dir, pathspecs, untracked = 'no') {
   const out = git(dir, ['status', '--porcelain=v1', '-z', `--untracked-files=${untracked}`, '--', ...pathspecs]);
   if (out === null) return null;
@@ -48,6 +51,13 @@ function dirtyPaths(dir, pathspecs, untracked = 'no') {
     paths.push(entries[k].slice(3));
     if (/^[RC]/.test(entries[k])) k++;
   }
+  let hidden;
+  try {
+    hidden = hiddenEdits(dir, pathspecs);
+  } catch {
+    return null;
+  }
+  for (const { file, flag } of hidden) if (flag === 'assume-unchanged' && !paths.includes(file)) paths.push(file);
   return paths;
 }
 
