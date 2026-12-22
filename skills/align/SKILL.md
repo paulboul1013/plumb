@@ -49,7 +49,7 @@ A round holds only decisions. Do not put the lane, its steps, the todolist, or w
 
 ## When the user is away
 
-If the user said to run unattended, take each recommended answer, record it with the `trail` skill, and continue. Flag those answers in the final reply so the user can overturn them.
+If the user said to run unattended, take each recommended answer and continue. Flag those answers in the final reply so the user can overturn them.
 
 ## Done
 

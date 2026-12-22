@@ -29,7 +29,7 @@ Then check this repo's setup: whether `docs/agents/plumb.md` exists. If it does 
   - It declared done without evidence: "Show the proof output from the real surface."
   - It skipped review at Standard or Strict: "Run `review` before you finish."
   - It asked you something it could look up or run: "That is a fact, look it up," or "That is empirical, run it."
-  - plumb gets in the way for a session: set `PLUMB_HOOK=off` to turn off its SessionStart hook and its stop gate.
+  - plumb gets in the way for a session: set `PLUMB_HOOK=off` to turn off its hooks: the git guard, the PR publish guard, and the label readback.
 - **What plumb is, or how it differs from pstack.** Answer from the README.
 
 ## Reply

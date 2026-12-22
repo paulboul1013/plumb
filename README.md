@@ -25,7 +25,7 @@ codex plugin marketplace add "$PWD"
 codex plugin add plumb@plumb-local
 ```
 
-Codex 需在 `/hooks` 信任 plumb 的 hook 才會自動路由，細節見 [Codex 工作流程](skills/plumb/CODEX.md)。
+Codex 需在 `/hooks` 信任 plumb 的 hook 才會執行，細節見 [Codex 工作流程](skills/plumb/CODEX.md)。
 
 **每個專案設定一次**：執行 `/plumb:setup`（Codex 用 `$plumb:setup`）。它會讀 repo 後寫出 `docs/agents/plumb.md`，記錄：
 
@@ -63,7 +63,7 @@ lane: Bug · rigor: Light (S, two-way) · why: 只改 cart.js 的加總邏輯
 | L 跨子系統或 session | Strict | Strict |
 
 - **Light**：一句話確認目標，跑最近的檢查。
-- **Strict**：完整對齊、多方案設計、三軸加對抗 review、決策紀錄。
+- **Strict**：完整對齊、多方案設計、三軸加對抗 review。
 - **設計門**：形狀之後難改（schema、權限模型）時，不論嚴謹度都比較 2 到 3 種設計。
 - **動作門**：刪資料、部署、force-push、merge、對外發訊息前一定停下來問你。
 
@@ -89,7 +89,7 @@ review（三軸）─► deliver ─► /plumb:retro
 node <plumb 目錄>/scripts/check-tickets.mjs .plumb/<功能名>/tickets --frontier
 ```
 
-**讓它自己跑**：說「我要離開，你自己跑完」，agent 會採用建議答案，把每個決定記在 `.plumb/trail.tsv`，最後列給你推翻。動作門仍會停下來問。
+**讓它自己跑**：說「我要離開，你自己跑完」，agent 會採用建議答案，最後把這些決定列給你推翻。動作門仍會停下來問。
 
 ## 指令
 
@@ -105,21 +105,20 @@ node <plumb 目錄>/scripts/check-tickets.mjs .plumb/<功能名>/tickets --front
 
 不確定用什麼就問 `/plumb:help`，例如「/plumb:help 我想修一個偶爾才發生的 bug」。
 
-也可以直接叫單一 skill，不走完整車道：`/plumb:tdd`、`/plumb:diagnose`、`/plumb:review`、`/plumb:align`、`/plumb:prove`。另有 `/plumb:arena`、`/plumb:interrogate`、`/plumb:swarm`、`/plumb:thermos` 等平行或嚴格審查用的 skill，車道不會自動呼叫。完整清單見 [skills/](skills/)。
+也可以直接叫單一 skill，不走完整車道：`/plumb:diagnose`、`/plumb:review`、`/plumb:align`、`/plumb:prove`。完整清單見 [skills/](skills/)。
 
 ## Hooks
 
 | Hook | 作用 |
 | --- | --- |
-| SessionStart | 注入路由指令，讓 agent 改程式前先呼叫 `plumb` |
-| Stop（完成閘門） | 只在跑過 `/plumb:setup` 的 repo 生效。有未 commit 變更時擋下一次，要求補印分類、確認步驟，Standard 以上補跑 `review` |
+| SessionStart（只有 Codex） | 告知 plumb 的安裝路徑 |
 | PreToolUse（git 防護） | 擋下會丟掉未 commit 內容的 git 指令（`reset --hard`、`checkout --`、`clean -f` 等）；對 `plumb-builder` 更嚴格，連 `stash` 也擋 |
 | PreToolUse（PR 發佈） | 擋下直接改 PR 內文的寫法，改用 `scripts/pr-publish.mjs` 檢查後再送 |
 | PostToolUse（標籤讀回） | gh 加標籤後讀回確認，沒權限被默默丟掉時會提醒 |
 
 設 `PLUMB_HOOK=off` 可關閉 hook。
 
-**和 pstack 並存**：兩者的 SessionStart hook 會衝突，關掉其中一個即可（pstack 在 `~/.claude/pstack-models.md` 設 `session hook: off`，plumb 設 `PLUMB_HOOK=off`）。詳見 [docs/pstack-conflict.md](docs/pstack-conflict.md)。
+**和 pstack 並存**：pstack 的 SessionStart hook 會要求先走它的路由。要用 plumb 時，在 `~/.claude/pstack-models.md` 設 `session hook: off`。詳見 [docs/pstack-conflict.md](docs/pstack-conflict.md)。
 
 ## 開發
 
@@ -144,8 +143,7 @@ node --test scripts/test/*.test.mjs  # 腳本測試
 
 MIT。部分內容改寫或取自 [mattpocock/skills](https://github.com/mattpocock/skills)（Matt Pocock）與 cursor/plugins pstack（Lauren Tan）：
 
-- 直接取自 mattpocock/skills：`skills/tdd/tests.md`、`skills/tdd/mocking.md`、`skills/domain/GLOSSARY-FORMAT.md`、`skills/domain/ADR-FORMAT.md`、`skills/improve-codebase-architecture/HTML-REPORT.md`（只加了 Mermaid `deterministicIds: true`）。
-- 改寫自 mattpocock/skills：`wayfind`、`research`、`improve-codebase-architecture`、`wiki`。
-- 移植自 pstack-claude 0.9.132：`arena`、`interrogate`、`swarm`（Lauren Tan，修改屬 Michael Denyer）；`thermos`、兩個 thermo-nuclear review skill 與 subagent（Cursor）。
+- 直接取自 mattpocock/skills：`skills/domain/GLOSSARY-FORMAT.md`、`skills/domain/ADR-FORMAT.md`、`skills/improve-codebase-architecture/HTML-REPORT.md`（只加了 Mermaid `deterministicIds: true`）。
+- 改寫自 mattpocock/skills：`wayfind`、`research`、`improve-codebase-architecture`。
 
 授權全文在 [docs/licenses/](docs/licenses/)。

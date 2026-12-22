@@ -23,4 +23,4 @@ Talk to subagents through pointers: the spec path, the ticket path, the notes di
 
 When a builder stops without a report, resume it from its last checkpoint, as Subagents in the plumb skill says.
 
-You own every builder's work. Read each diff before merging. A builder's "done" is a claim, not evidence. Long runs keep a `trail`.
+You own every builder's work. Read each diff before merging. A builder's "done" is a claim, not evidence.

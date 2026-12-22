@@ -52,10 +52,9 @@ Each lane step names a skill. The rigor decides how it runs.
 | --- | --- | --- | --- |
 | Align | Restate the goal in one sentence. | `align` on the open decisions only. | `align` over the whole design tree, with `domain`. |
 | Design | Name the data shape. | `design` with one shape. | `design` with two or three competing shapes. |
-| Tests | Run the closest existing check. | `tdd` at the agreed seams. | `tdd`, plus a characterization pin before any edit. |
+| Tests | Run the closest existing check. | Test-first at the agreed seams, as `implement` says. | The same, plus a characterization pin before any edit. |
 | Proof | Run it once and show the output. | `prove` on the real surface. | `prove`, plus the same scenario on the base branch. |
 | Review | Read your own diff. | `review` on the Standards and Spec axes. | `review` on all axes, plus the adversarial panel. |
-| Trail | None. | None. | `trail` records each decision. |
 
 Your first output after reading this skill is the call, as one line, before any edit. Name the design door (`design door: new orders table`) and each action door (`action door: deletes a test note during prove`) when there is one.
 
@@ -80,7 +79,7 @@ Show the sorted list, then ask the decisions in one `align` round. Mark a step `
 
 Copy the lane's steps into the todolist verbatim, before any task-specific item. A skipped step stays with `skip: <reason>`. A step run in a lighter or different form carries `adjusted: <what changed>, <why>`, such as `adjusted: deliver stopped at a local commit, the user asked for no PR`.
 
-Use the session's task tool, or else a `todo.md` checklist outside the repo in the scratch or work directory, and give its full path in your reply. When a step finishes, say so in one line: the step and what is next. Show the lane steps as a checklist only in the final reply, because the reply check reads any such checklist as the walked list.
+Use the session's task tool, or else a `todo.md` checklist outside the repo in the scratch or work directory, and give its full path in your reply. When a step finishes, say so in one line: the step and what is next. Show the lane steps as a checklist only in the final reply.
 
 ### Subagents
 
@@ -96,7 +95,7 @@ A request for plumb covers the subagents its steps name, so do not ask again. If
 - **An empirical question** (does it work, how fast, how it looks, which approach behaves better): run it, or run the Prototype lane. Never ask the user.
 - **A decision the user owns** (product behavior, scope, domain naming, risk appetite, taste): ask through `align`, with your recommended answer.
 
-If the user is away or said to run unattended, take your recommended answer, record it with `trail`, and keep going.
+If the user is away or said to run unattended, take your recommended answer, list it in the final reply so the user can overturn it, and keep going.
 
 Always stop and ask before an irreversible action: a force-push to a shared branch, a deploy, a data deletion, a message to a customer or another person, a merge.
 
@@ -130,27 +129,15 @@ Model-invoked. The lanes call these.
 - `improve-codebase-architecture`: find deepening opportunities, report them as HTML, align on one for the Refactor lane.
 - `wayfind`: chart a foggy destination as decision tickets and resolve them one at a time.
 - `research`: read primary sources outside the repo in a background subagent and save cited findings.
-- `wiki`: read and file dated, commit-cited pages about the repo, so the next session does not re-derive it.
 - `spec`: write the agreed design as a spec on the tracker.
 - `tickets`: split a spec into tracer-bullet tickets with blocking edges.
 - `implement`: build one ticket or feature test-first, then prove and review.
 - `orchestrate`: build a ticket graph with parallel builders on one integration branch.
-- `tdd`: the red-green loop at agreed seams.
 - `diagnose`: a loop that goes red on the bug, then hypotheses, then the fix.
 - `prove`: show the change works on the real surface.
 - `review`: review a diff on separate axes in separate subagents.
 - `deliver`: shape the commits and the PR body.
-- `trail`: a decision log for long or unattended work.
 - `help`: which lane, skill, or command fits, and how to steer a run. No lane calls it; it runs when the user asks how to use plumb or types `/plumb:help`.
-
-Also model-invoked. No lane calls these six; they run when the user asks or the request matches.
-
-- `arena`: parallel candidates at one task, pick a base, graft the best of the rest.
-- `interrogate`: adversaries try to break a change or design; only findings proven by a run survive.
-- `swarm`: fan out parallel workers and return one report.
-- `thermos`: both thermo-nuclear reviews in parallel, synthesized.
-- `thermo-nuclear-review`: security and correctness audit of a branch diff.
-- `thermo-nuclear-code-quality-review`: strict maintainability audit of abstractions, giant files, and spaghetti growth.
 
 User-invoked. Only the user types these.
 

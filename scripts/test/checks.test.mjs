@@ -193,12 +193,12 @@ test('an unedited plugin copy passes the plugin check', () => {
 
 test('the plugin check catches a long dash, a bare user-invoked reference, and an unlisted skill', () => {
   const dir = pluginCopy();
-  const tdd = join(dir, 'skills/tdd/SKILL.md');
-  writeFileSync(tdd, readFileSync(tdd, 'utf8') + '\nRed first — always.\nThen run `retro`.\n');
+  const design = join(dir, 'skills/design/SKILL.md');
+  writeFileSync(design, readFileSync(design, 'utf8') + '\nRed first — always.\nThen run `retro`.\n');
   mkdirSync(join(dir, 'skills/ghost'));
   writeFileSync(join(dir, 'skills/ghost/SKILL.md'), '---\nname: ghost\ndescription: x\n---\n');
   const errors = checkPlugin(dir);
-  assert.ok(errors.some((e) => e.startsWith('skills/tdd/SKILL.md:') && e.includes('long dash')));
+  assert.ok(errors.some((e) => e.startsWith('skills/design/SKILL.md:') && e.includes('long dash')));
   assert.ok(errors.some((e) => e.includes('`retro` is user-invoked')));
   assert.ok(errors.includes(`skills/plumb/SKILL.md: router's Skills list does not mention "ghost"`));
 });
@@ -211,10 +211,10 @@ test('the plugin check reads quoted values and CRLF frontmatter as YAML does', (
   };
   edit('help', (t) => t.replace(/^name: help$/m, 'name: "help"'));
   edit('retro', (t) => t.replace(/^disable-model-invocation: true$/m, "disable-model-invocation: 'true'"));
-  edit('tdd', (t) => `${t}\nThen run \`retro\`.\n`.replace(/\n/g, '\r\n'));
+  edit('design', (t) => `${t}\nThen run \`retro\`.\n`.replace(/\n/g, '\r\n'));
   const errors = checkPlugin(dir);
   // A quoted retro flag that reads as false would drop this error without a word.
-  assert.ok(errors.some((e) => e.startsWith('skills/tdd/SKILL.md') && e.includes('`retro` is user-invoked')), errors.join('\n'));
+  assert.ok(errors.some((e) => e.startsWith('skills/design/SKILL.md') && e.includes('`retro` is user-invoked')), errors.join('\n'));
   assert.deepEqual(errors.filter((e) => !e.includes('`retro` is user-invoked')), []);
 });
 
@@ -244,12 +244,12 @@ test('the plugin check catches an argv entry comparison and a URL pathname in sc
 
 test('the plugin check reads a link destination written in angle brackets as the path inside them', () => {
   const dir = pluginCopy();
-  const tdd = join(dir, 'skills/tdd/SKILL.md');
-  mkdirSync(join(dir, 'skills/tdd/my notes'));
-  writeFileSync(join(dir, 'skills/tdd/my notes/seams.md'), '# Seams\n');
-  writeFileSync(tdd, readFileSync(tdd, 'utf8') + '\nSee [the bug lane](<../plumb/lanes/bug.md>), [the seams](<my notes/seams.md#top>), and [old notes](<old notes/gone.md>).\n');
-  const links = checkPlugin(dir).filter((e) => e.startsWith('skills/tdd/') && e.includes('broken link'));
-  assert.deepEqual(links, ['skills/tdd/SKILL.md: broken link old notes/gone.md']);
+  const design = join(dir, 'skills/design/SKILL.md');
+  mkdirSync(join(dir, 'skills/design/my notes'));
+  writeFileSync(join(dir, 'skills/design/my notes/seams.md'), '# Seams\n');
+  writeFileSync(design, readFileSync(design, 'utf8') + '\nSee [the bug lane](<../plumb/lanes/bug.md>), [the seams](<my notes/seams.md#top>), and [old notes](<old notes/gone.md>).\n');
+  const links = checkPlugin(dir).filter((e) => e.startsWith('skills/design/') && e.includes('broken link'));
+  assert.deepEqual(links, ['skills/design/SKILL.md: broken link old notes/gone.md']);
 });
 
 function repoWithUncommittedWork() {

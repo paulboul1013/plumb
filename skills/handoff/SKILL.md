@@ -25,7 +25,7 @@ Save it to `.plumb/handoffs/<YYYY-MM-DD>-<slug>.md` in the repo. Keep `.plumb/` 
 
 - **Goal.** One paragraph, plus the user's argument if they gave one.
 - **State.** The lane, the rigor, which lane steps are done, the branch and its last commit, and uncommitted changes.
-- **Pointers.** The spec, tickets, ADRs, PRs, the trail file, prototype branches. Link them. Do not copy what they hold.
+- **Pointers.** The spec, tickets, ADRs, PRs, prototype branches. Link them. Do not copy what they hold.
 - **Decisions.** Each decision taken and who made it. Mark the ones the user has not confirmed.
 - **Next steps.** The next three actions, in order.
 - **Suggested skills.** Which plumb skills the next agent should run first.

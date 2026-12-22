@@ -9,7 +9,6 @@
   "keywords": [
     "engineering",
     "workflow",
-    "tdd",
     "code-review",
     "grilling",
     "spec",
@@ -18,8 +17,6 @@
   ],
   "agents": [
     "./agents/plumb-builder.md",
-    "./agents/plumb-reviewer.md",
-    "./agents/thermo-nuclear-review-subagent.md",
-    "./agents/thermo-nuclear-code-quality-review-subagent.md"
+    "./agents/plumb-reviewer.md"
   ]
 }

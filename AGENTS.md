@@ -23,7 +23,7 @@ When a correction repeats, enforce it with a check, a script, or a hook, and add
 | The parent records each check result, and reviewers reuse one recorded for HEAD, with a matching diff digest on a dirty tree, instead of rerunning it. | Docs only: `skills/review/SKILL.md`, `agents/plumb-reviewer.md`. A reviewer's rerun cannot be seen by a script. |
 | A change that lists cases covers every site of the rule they share, or names each left-out site out of scope. | Docs only: `skills/implement/SKILL.md` step 1, the Spec axis in `skills/review/SKILL.md`. Which sites share a rule is a judgment call. |
 | A fix's verification scales with its size: `review` again, one reviewer, or none when no behavior or instruction changes. | Docs only: `skills/review/SKILL.md`. Sizing a fix is a judgment call. |
-| A lane step run in a lighter or different form is marked `adjusted: <what changed>, <why>`, never done, and the final reply names it. | `hooks/reply-check.mjs` checks lane steps, statuses, and reasons. In Claude Code it also verifies the required builder or reviewer spawn in the same task at Standard and Strict. The agent judges other adjustments using `skills/plumb/SKILL.md` and `hooks/stop-gate.json`. |
+| A lane step run in a lighter or different form is marked `adjusted: <what changed>, <why>`, never done, and the final reply names it. | Docs only: `skills/plumb/SKILL.md`. |
 | Align asks only decisions, and the confirmation is a question in its last round, never a round that shows the process for approval. | Docs only: `skills/align/SKILL.md`, `skills/design/SKILL.md`, the Feature lane. Whether a question is a decision or the process is a judgment call. |
 
 ## Agent skills
