@@ -98,7 +98,7 @@ node <plumb 目錄>/scripts/check-tickets.mjs .plumb/<功能名>/tickets --front
 | 指令 | 用途 |
 | --- | --- |
 | `/plumb:setup` | 設定 repo，每個專案第一次用前執行 |
-| `/plumb:retro` | 回顧錯誤，把教訓變成 lint、測試或規範 |
+| `/plumb:retro` | 回顧 session、失敗紀錄、修正 commit 和 PR 留言裡的錯誤，把教訓變成 lint、測試或規範 |
 | `/plumb:ketchup` | 離開後回來，白話整理發生了什麼、有什麼等你決定 |
 
 不確定用什麼就問 `/plumb:help`，例如「/plumb:help 我想修一個偶爾才發生的 bug」。
@@ -142,6 +142,7 @@ git config core.hooksPath .githooks
 | `record.mjs <slug> <name> -- <cmd>` | 執行驗證指令並存成證據檔 |
 | `run-at.mjs <ref> -- <cmd>` | 在暫時 worktree 對某個版本跑指令，不動工作目錄；`--link <路徑>` 共用被 git 忽略的相依目錄 |
 | `failure-log.mjs add\|list\|encode` | 記錄跨 repo 的錯誤，含 Claude Code 或 Codex 的對話紀錄位置，供 `/plumb:retro` 使用 |
+| `history-leads.mjs [--days <n>] [<repo 路徑>]` | 列出你最近的修正與 revert commit、重複修正的檔案、別人在你 PR 上的留言，供 `/plumb:retro` 使用 |
 | `check-tickets.mjs <dir> [--frontier]` | 檢查 ticket 依賴、Acceptance 與 Proof |
 
 ## 授權
