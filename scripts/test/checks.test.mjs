@@ -97,19 +97,32 @@ test('a user-invoked skill needs an explicit-only Codex policy', () => {
 });
 
 // Every file git sees, tracked or new, so the copy passes the check exactly when the repo does.
-function pluginCopy() {
+function pluginCopy(from = root) {
   const dir = mkdtempSync(join(tmpdir(), 'plugin-'));
-  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
+  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: from, encoding: 'utf8' });
   for (const file of files.split('\0').filter(Boolean)) {
-    if (!existsSync(join(root, file))) continue;
+    // git lists a worktree nested in the checkout as one folder with a trailing slash. It is not part of the plugin.
+    if (file.endsWith('/') || !existsSync(join(from, file))) continue;
     mkdirSync(dirname(join(dir, file)), { recursive: true });
-    cpSync(join(root, file), join(dir, file));
+    cpSync(join(from, file), join(dir, file));
   }
   return dir;
 }
 
 test('an unedited plugin copy passes the plugin check', () => {
   assert.deepEqual(checkPlugin(pluginCopy()), []);
+});
+
+test('a plugin copy leaves out a worktree nested in the checkout', () => {
+  const dir = pluginCopy();
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@localhost', ...args], { cwd: dir });
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'plugin');
+  git('worktree', 'add', '-q', '--detach', join('.claude', 'worktrees', 'x'));
+  const copy = pluginCopy(dir);
+  assert.deepEqual(checkPlugin(copy), []);
+  assert.equal(existsSync(join(copy, '.claude')), false);
 });
 
 test('the plugin check catches a long dash, a bare user-invoked reference, and an unlisted skill', () => {
