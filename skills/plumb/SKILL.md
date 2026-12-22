@@ -1,6 +1,6 @@
 ---
 name: plumb
-description: Route an engineering task to the right lane and rigor before work starts. Use at the start of any code change, bug, refactor, design question, investigation, or multi-session build, and for /plumb.
+description: Route an engineering task to the right lane and rigor before work starts. Use at the start of any code change, bug, refactor, design question, investigation, or multi-session build, when the user asks to implement a whole spec, and for /plumb.
 ---
 
 # Plumb
@@ -126,13 +126,9 @@ Model-invoked. The lanes call these.
 - `align`: interview the user on decisions, one frontier per round.
 - `domain`: keep the glossary and ADRs current.
 - `design`: shape the module (data shape, interface, seam) before code.
-- `improve-codebase-architecture`: find deepening opportunities, report them as HTML, align on one for the Refactor lane.
-- `wayfind`: chart a foggy destination as decision tickets and resolve them one at a time.
-- `research`: read primary sources outside the repo in a background subagent and save cited findings.
 - `spec`: write the agreed design as a spec on the tracker.
 - `tickets`: split a spec into tracer-bullet tickets with blocking edges.
 - `implement`: build one ticket or feature test-first, then prove and review.
-- `orchestrate`: build a ticket graph with parallel builders on one integration branch.
 - `diagnose`: a loop that goes red on the bug, then hypotheses, then the fix.
 - `prove`: show the change works on the real surface.
 - `review`: review a diff on separate axes in separate subagents.
@@ -143,6 +139,4 @@ User-invoked. Only the user types these.
 
 - `/plumb:setup`: configure tracker, checks, and the run surface for this repo.
 - `/plumb:retro`: turn the session's mistakes into checks and standards.
-- `/plumb:handoff`: write a handoff file for another session or person.
-- `/plumb:sharpen`: make a task deeper, not bigger, and rewrite its prompt.
 - `/plumb:ketchup`: catch the user up and list what waits on them.

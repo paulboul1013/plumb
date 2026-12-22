@@ -76,10 +76,10 @@ lane: Bug · rigor: Light (S, two-way) · why: 只改 cart.js 的加總邏輯
 **大型工作（Epic）**：
 
 ```
-（終點不清楚時先跑 wayfind，畫決策票地圖）
+（終點不清楚時先用 align 問出終點）
 align + domain ─► spec ─► tickets ─► check-tickets.mjs   （同一個 session 做完）
         ├─ implement：每張 ticket 開新 session，說「implement ticket 03」
-        └─ orchestrate：說「orchestrate 這個 spec」，依依賴平行實作
+        └─ 一次做完：說「把這個 spec 一次做完」，依依賴平行實作
 review（三軸）─► deliver ─► /plumb:retro
 ```
 
@@ -99,8 +99,6 @@ node <plumb 目錄>/scripts/check-tickets.mjs .plumb/<功能名>/tickets --front
 | --- | --- |
 | `/plumb:setup` | 設定 repo，每個專案第一次用前執行 |
 | `/plumb:retro` | 回顧錯誤，把教訓變成 lint、測試或規範 |
-| `/plumb:handoff` | 寫交接檔到 `.plumb/handoffs/`，讓別的 session 接手 |
-| `/plumb:sharpen` | 把太淺的需求改寫成更好的 prompt，不動手做 |
 | `/plumb:ketchup` | 離開後回來，白話整理發生了什麼、有什麼等你決定 |
 
 不確定用什麼就問 `/plumb:help`，例如「/plumb:help 我想修一個偶爾才發生的 bug」。
@@ -143,7 +141,7 @@ node --test scripts/test/*.test.mjs  # 腳本測試
 
 MIT。部分內容改寫或取自 [mattpocock/skills](https://github.com/mattpocock/skills)（Matt Pocock）與 cursor/plugins pstack（Lauren Tan）：
 
-- 直接取自 mattpocock/skills：`skills/domain/GLOSSARY-FORMAT.md`、`skills/domain/ADR-FORMAT.md`、`skills/improve-codebase-architecture/HTML-REPORT.md`（只加了 Mermaid `deterministicIds: true`）。
-- 改寫自 mattpocock/skills：`wayfind`、`research`、`improve-codebase-architecture`。
+- 直接取自 mattpocock/skills：`skills/domain/GLOSSARY-FORMAT.md`、`skills/domain/ADR-FORMAT.md`。
+- 改寫自 mattpocock/skills：Investigate 車道的 Outside sources 一節（原為 `research`）、`skills/setup/GITHUB.md`。
 
 授權全文在 [docs/licenses/](docs/licenses/)。

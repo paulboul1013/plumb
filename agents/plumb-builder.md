@@ -1,6 +1,6 @@
 ---
 name: plumb-builder
-description: Implements one scoped ticket or feature slice for the plumb plugin. Spawned by the Feature lane or orchestrate with file paths, the data shape, the agreed seams, and success criteria. Runs the implement skill and reports evidence.
+description: Implements one scoped ticket or feature slice for the plumb plugin. Spawned by the Feature or Epic lane with file paths, the data shape, the agreed seams, and success criteria. Runs the implement skill and reports evidence.
 isolation: worktree
 ---
 

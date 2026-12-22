@@ -9,7 +9,7 @@ Synthesize what the conversation already settled. Do not interview again. If a d
 
 Read `docs/agents/plumb.md` for the tracker. If none is configured, write to `.plumb/<feature-slug>/spec.md`.
 
-On GitHub or GitLab, name the config's `Repo` in every issue command that writes, such as create, edit, comment, and close: `gh issue <command> --repo <Repo>` or `glab issue <command> -R <Repo>`. A `gh api` call, such as a sub-issue or blocking link, takes `<Repo>` in its path, never the `{owner}/{repo}` placeholder. Never rely on the default, since in a fork `gh` can default to the upstream parent. If the config has no `Repo` line, run `gh repo view --json nameWithOwner` (or `glab repo view`) once before the first write and confirm it is the user's own repo. The `tickets` and `orchestrate` skills follow this rule too.
+On GitHub or GitLab, name the config's `Repo` in every issue command that writes, such as create, edit, comment, and close: `gh issue <command> --repo <Repo>` or `glab issue <command> -R <Repo>`. A `gh api` call, such as a sub-issue or blocking link, takes `<Repo>` in its path, never the `{owner}/{repo}` placeholder. Never rely on the default, since in a fork `gh` can default to the upstream parent. If the config has no `Repo` line, run `gh repo view --json nameWithOwner` (or `glab repo view`) once before the first write and confirm it is the user's own repo. The `tickets` skill and the Epic lane follow this rule too.
 
 Use the glossary's terms throughout and respect the ADRs in the area.
 
