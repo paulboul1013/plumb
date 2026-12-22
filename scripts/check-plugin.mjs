@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,8 +102,20 @@ export function checkPlugin(root) {
   return errors;
 }
 
+// git runs .githooks/pre-push only in a clone that asks for it. An installed copy of the plugin has no .git.
+function pushGate(root) {
+  if (!existsSync(join(root, '.git')) || !existsSync(join(root, '.githooks'))) return [];
+  let path = '.git/hooks';
+  try {
+    path = execFileSync('git', ['config', '--get', 'core.hooksPath'], { cwd: root, encoding: 'utf8' }).trim();
+  } catch {}
+  if (resolve(root, path) === join(root, '.githooks')) return [];
+  return ['.githooks/pre-push is off in this clone, so a push runs no checks; run `git config core.hooksPath .githooks`'];
+}
+
 if (isMain(import.meta.url)) {
-  const errors = checkPlugin(resolve(process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..')));
+  const root = resolve(process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..'));
+  const errors = [...checkPlugin(root), ...pushGate(root)];
   for (const e of errors) console.log(e);
   if (errors.length) process.exit(1);
   console.log('ok: plugin checks pass');

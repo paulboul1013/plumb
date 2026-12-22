@@ -17,6 +17,7 @@ When a correction repeats, enforce it with a check, a script, or a hook, and add
 | An agent never stashes the checkout, runs something without the edits, and pops them back in one command. Use `scripts/run-at.mjs`. A stash around git steps alone, such as a pull, is allowed. | `hooks/builder-git-guard.mjs` on Claude Code and Codex |
 | A plumb task at Standard or Strict does not end with uncommitted edits that no reviewer saw. | `hooks/review-gate.mjs` on Claude Code asks once per session. Edits already committed, and Codex, are not covered. |
 | Remove a builder worktree only after `scripts/worktree-check.mjs` prints `ok` for it. | `scripts/worktree-check.mjs`, called from `skills/plumb/lanes/epic.md` |
+| A push goes out only when both checks pass on every commit in it. Never skip that with `--no-verify`. | `.githooks/pre-push`. `scripts/check-plugin.mjs` fails in a clone that has not enabled it. Nothing blocks `--no-verify` itself. |
 | Entry files check `isMain(import.meta.url)` and paths use `fileURLToPath`, so a symlinked or spaced path still runs them. | `scripts/check-plugin.mjs` |
 | Read labels back after gh adds them, since gh drops a label silently without triage permission. | `hooks/label-readback.mjs` |
 | Ticket graphs: blockers numbered lower, every ticket has Acceptance and Proof. | `scripts/check-tickets.mjs` |

@@ -128,6 +128,12 @@ node scripts/check-plugin.mjs        # frontmatter、連結、路由清單等 li
 node --test scripts/test/*.test.mjs  # 腳本測試
 ```
 
+push 前會自動再跑一次，檢查的是要 push 的 commit，沒過就拒絕。每個 clone 先啟用一次：
+
+```bash
+git config core.hooksPath .githooks
+```
+
 其他腳本：
 
 | 腳本 | 用途 |
