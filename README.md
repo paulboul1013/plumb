@@ -143,6 +143,7 @@ git config core.hooksPath .githooks
 | `run-at.mjs <ref> -- <cmd>` | 在暫時 worktree 對某個版本跑指令，不動工作目錄；`--link <路徑>` 共用被 git 忽略的相依目錄 |
 | `failure-log.mjs add\|list\|encode` | 記錄跨 repo 的錯誤，含 Claude Code 或 Codex 的對話紀錄位置，供 `/plumb:retro` 使用 |
 | `history-leads.mjs [--days <n>] [<repo 路徑>]` | 列出你最近的修正與 revert commit、重複修正的檔案、別人在你 PR 上的留言，供 `/plumb:retro` 使用 |
+| `verify-steps.mjs find\|check <file>` | 找出專案存下來的驗證步驟（`docs/agents/verify.md`），或檢查步驟檔有沒有缺漏、指到已從 git 刪除的檔案 |
 | `check-tickets.mjs <dir> [--frontier]` | 檢查 ticket 依賴、Acceptance 與 Proof |
 
 ## 授權

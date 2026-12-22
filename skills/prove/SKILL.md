@@ -11,7 +11,15 @@ Check the real thing directly. Tests show the branches you thought of. A live ru
 
 ## Pick the surface
 
-Read `docs/agents/plumb.md` for how to drive the app. Otherwise pick by what changed:
+First look for steps that already worked in this project:
+
+```
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-steps.mjs" find
+```
+
+- `steps:` names the project's steps file. Read it and follow it for the features your change touches: launch, check the instance, drive, save the evidence, clean up. When a step does not work, see [Keep the steps true](#keep-the-steps-true).
+- `skill:` names a skill that has "verif" in its name and may be about something else. Read it. When it says how to launch or drive this app, follow it, together with the steps file if there is one. Otherwise ignore it.
+- `none saved` with no skill to follow means you work it out. Read `docs/agents/plumb.md` for how to drive the app, and otherwise pick by what changed:
 
 - A library or pure logic: the tests at the agreed seams, plus one call through the public interface with a real input.
 - A CLI: run the command with real input and show stdout, stderr, and the exit code.
@@ -51,6 +59,30 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record.mjs" <slug> base -- n
 ```
 
 `run-at` keeps the command's exit code, kills it after `--timeout` seconds (600 by default), and removes the worktree afterwards. The worktree has no ignored files, so when the command needs an ignored folder, such as installed dependencies, share it with `--link <path>`. The link points at the original, so do not link a folder the command writes to, such as a build directory, or one that leads back to your sources, such as a Python environment with an editable install. `run-at` refuses a folder with such a symlink, but cannot see other kinds of link. To run several commands in one base worktree, add `--keep`, run them in the path it prints, then run the removal command it prints. Run a long background verification with `--tree` in place of `<base>`, so it runs against a snapshot of the current tree and later edits or rebuilds do not change what it sees. The snapshot holds tracked and untracked files but not ignored ones, so build inside it as part of the command.
+
+## Save the steps
+
+When `find` printed `none saved, save new steps in:`, no skill covered it, and you had to work out how to launch or drive the app, offer to keep what worked. Skip this when the proof was only a check command that `docs/agents/plumb.md` already lists. A subagent does not ask or write. It reports the steps to its parent.
+
+1. After the proof passes, ask the user once whether to save the steps, and name the path that `find` printed. On a no, run `git config plumb.verifySteps no`, so no later session asks. When nobody answers, write nothing and say so in the final reply, even where the router says to take the recommended answer, because this adds a file to the user's project.
+2. On a yes, write that file as [VERIFY-FORMAT.md](VERIFY-FORMAT.md) describes, from the commands that ran in this session and within the limits below.
+3. Run the file from the top in a clean state, exactly as written: launch, check the instance, every feature, clean up. Confirm the evidence is still there afterwards, and fix what fails. A file that never ran is a draft, so do not hand it over.
+4. Run `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-steps.mjs" check <file>` and fix what it reports, until it prints `ok`.
+
+## Keep the steps true
+
+When a saved step fails, first rule out your own setup: a busy port, a missing dependency, or state left from an earlier run. Then find out which of these it is before you edit anything.
+
+- The step is out of date or was written wrong, such as a command that was renamed on purpose. Correct it, run it, update its `Proven:` line, and run `check`. This needs no question. Name the correction in the final reply.
+- The app is broken. Report it as a failed proof. Never weaken a step so that it passes.
+
+When your change adds something a user can do, add the feature you just proved to the file.
+
+Limits, for a first save as much as for a correction:
+
+- A subagent edits no steps. It reports the stale step or the new feature to its parent.
+- When the file is in another checkout, every branch shares it. Write only what is already on the main branch, and name anything else in the final reply as something to add after the merge.
+- When `find` named a `skill:`, someone wrote it by hand. Propose the correction, and edit it only on a yes.
 
 ## By rigor
 
