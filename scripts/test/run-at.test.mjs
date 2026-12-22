@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 
 const script = fileURLToPath(new URL('../run-at.mjs', import.meta.url));
@@ -66,6 +66,105 @@ test('--with overlays a new test file from the caller onto the ref', () => {
   const run = runAt(join(dir, 't'), [old, '--with', 'new.test', '--', ...cat('t/new.test')]);
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stdout, 'fresh test\n');
+});
+
+test('--link shares an ignored folder, even one that is a symlink out of the repo, and cleanup leaves it alone', () => {
+  const { dir, g, old } = repo();
+  const shared = mkdtempSync(join(tmpdir(), 'run-at-shared-'));
+  leftovers.push(shared);
+  writeFileSync(join(shared, 'lib.txt'), 'shared lib\n');
+  writeFileSync(join(dir, '.git', 'info', 'exclude'), 'deps\nvendor\n');
+  symlinkSync(shared, join(dir, 'deps'));
+  mkdirSync(join(dir, 'vendor', 'pkg'), { recursive: true });
+  writeFileSync(join(dir, 'vendor', 'pkg', 'p.txt'), 'nested\n');
+  for (const [link, file, text] of [['deps', 'deps/lib.txt', 'shared lib\n'], ['vendor/pkg', 'vendor/pkg/p.txt', 'nested\n']]) {
+    const run = runAt(dir, [old, '--link', link, '--', ...cat(file)]);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout, text);
+    assert.equal(existsSync(tempDirOf(run)), false);
+  }
+  assert.equal(readFileSync(join(shared, 'lib.txt'), 'utf8'), 'shared lib\n');
+  assert.equal(readFileSync(join(dir, 'vendor', 'pkg', 'p.txt'), 'utf8'), 'nested\n');
+  assert.equal(worktrees(g).length, 1);
+  // A path git does not ignore is the caller's own code, which the ref has its own copy of.
+  const source = runAt(dir, [old, '--link', 'a.txt', '--', 'true']);
+  assert.equal(source.status, 2);
+  assert.match(source.stderr, /--link a\.txt: .*does not ignore/);
+  assert.equal(worktrees(g).length, 1);
+});
+
+test('--link with --tree accepts a symlinked folder the snapshot already holds', () => {
+  const { dir } = repo();
+  const shared = mkdtempSync(join(tmpdir(), 'run-at-shared-'));
+  leftovers.push(shared);
+  writeFileSync(join(shared, 'lib.txt'), 'shared lib\n');
+  // A pattern with a trailing slash matches folders only, so git takes the symlink as an untracked file.
+  writeFileSync(join(dir, '.gitignore'), 'deps/\n');
+  symlinkSync(shared, join(dir, 'deps'));
+  const run = runAt(dir, ['--tree', '--link', 'deps', '--', ...cat('deps/lib.txt')]);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stdout, 'shared lib\n');
+  // A relative link does not resolve from the throwaway worktree, so it is pointed at the same folder.
+  rmSync(join(dir, 'deps'));
+  symlinkSync(join('..', basename(shared)), join(dir, 'deps'));
+  const relative = runAt(dir, ['--tree', '--link', 'deps', '--', ...cat('deps/lib.txt')]);
+  assert.equal(relative.status, 0, relative.stderr);
+  assert.equal(relative.stdout, 'shared lib\n');
+});
+
+test('--link takes a folder whose contents are ignored, though the folder itself is not', () => {
+  const { dir, old } = repo();
+  // Python's venv and uv write this file into the environment they create.
+  mkdirSync(join(dir, '.venv'));
+  writeFileSync(join(dir, '.venv', '.gitignore'), '*\n');
+  writeFileSync(join(dir, '.venv', 'pyvenv.cfg'), 'home = /usr/bin\n');
+  const run = runAt(dir, [old, '--link', '.venv', '--', ...cat('.venv/pyvenv.cfg')]);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stdout, 'home = /usr/bin\n');
+});
+
+test('--link refuses a link into a submodule of the repo', () => {
+  const { dir, g, old } = repo();
+  const sub = repo();
+  g('-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', sub.dir, 'libs/sub');
+  writeFileSync(join(dir, '.git', 'info', 'exclude'), 'node_modules\n');
+  mkdirSync(join(dir, 'node_modules'));
+  symlinkSync('../libs/sub', join(dir, 'node_modules', 'sub'));
+  const run = runAt(dir, [old, '--link', 'node_modules', '--', 'true']);
+  assert.equal(run.status, 2, run.stderr);
+  assert.match(run.stderr, /libs\/sub/);
+});
+
+test('--link refuses a folder that leads back to the caller\'s sources', () => {
+  const { dir, g, old } = repo();
+  mkdirSync(join(dir, 'packages', 'lib'), { recursive: true });
+  writeFileSync(join(dir, 'packages', 'lib', 'index.js'), 'new\n');
+  mkdirSync(join(dir, 'node_modules', '@me'), { recursive: true });
+  mkdirSync(join(dir, 'node_modules', 'plain'));
+  symlinkSync('plain', join(dir, 'node_modules', 'alias'));
+  symlinkSync('nowhere', join(dir, 'node_modules', 'dangling'));
+  writeFileSync(join(dir, '.git', 'info', 'exclude'), 'node_modules\n');
+  assert.equal(runAt(dir, [old, '--link', 'node_modules', '--', 'true']).status, 0);
+  // A pnpm package folder links to the root store, which git ignores: dependencies, not sources.
+  mkdirSync(join(dir, 'packages', 'app', 'node_modules'), { recursive: true });
+  symlinkSync('../../../node_modules/plain', join(dir, 'packages', 'app', 'node_modules', 'plain'));
+  assert.equal(runAt(dir, [old, '--link', 'packages/app/node_modules', '--', 'true']).status, 0);
+  symlinkSync('../../packages/lib', join(dir, 'node_modules', '@me', 'lib'));
+  const run = runAt(dir, [old, '--link', 'node_modules', '--', 'true']);
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /node_modules\/@me\/lib/);
+  assert.match(run.stderr, /packages\/lib/);
+  // The same through a linked worktree that borrows the main checkout's folder, and for one package's link.
+  const linked = mkdtempSync(join(tmpdir(), 'run-at-linked-'));
+  leftovers.push(linked);
+  g('worktree', 'add', '-q', '--detach', join(linked, 'wt'));
+  mkdirSync(join(linked, 'wt', 'packages', 'app'), { recursive: true });
+  symlinkSync('../../lib', join(dir, 'packages', 'app', 'node_modules', 'lib'));
+  symlinkSync(join(dir, 'packages', 'app', 'node_modules'), join(linked, 'wt', 'packages', 'app', 'node_modules'));
+  assert.equal(runAt(join(linked, 'wt'), [old, '--link', 'packages/app/node_modules', '--', 'true']).status, 2);
+  assert.equal(runAt(dir, [old, '--link', 'node_modules/@me/lib', '--', 'true']).status, 2);
+  g('worktree', 'remove', '--force', join(linked, 'wt'));
+  assert.equal(worktrees(g).length, 1);
 });
 
 test('an uncommitted edit, an untracked file, the index, and HEAD in the caller stay untouched', () => {
@@ -135,6 +234,8 @@ test('bad input exits 2 with usage', () => {
     ['no-such-ref', '--', 'true'],
     ['HEAD', '--with', 'missing.txt', '--', 'true'],
     ['HEAD', '--with', '..', '--', 'true'],
+    ['HEAD', '--link', 'missing', '--', 'true'],
+    ['HEAD', '--link', '..', '--', 'true'],
     ['HEAD', '--tree', '--', 'true'],
     ['HEAD'],
     ['HEAD', '--'],
