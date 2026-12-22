@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { commands } from '../../hooks/shell-commands.mjs';
@@ -266,4 +266,117 @@ test('the git guard stops any agent stashing the checkout to run something and p
   assert.ok(call('git stash; for i in 1 2; do ./run $i; done; git stash pop'));
   // run-at can bisect, since a throwaway worktree has its own HEAD.
   assert.ok(call('git stash; git bisect start HEAD v1; git bisect run make test; git bisect reset; git stash pop'));
+});
+
+// A repo where `old` was edited before the transcript starts, and `change` runs after it, by default an edit to `f`.
+function gateRepo(t, change = (r) => r.edit('f'), before = () => {}) {
+  // WSL2's clock can step back by most of a second, so take the start from file times, not from a fixed pause.
+  const timeOf = (path) => lstatSync(join(r.dir, path)).ctimeMs;
+  const fileClock = () => { writeFileSync(join(r.dir, '.git', 'clock'), ''); return timeOf('.git/clock'); };
+  const r = guardRepo(t, ['f', 'old', 'gone/g']);
+  r.edit('old');
+  before(r);
+  const start = Math.ceil(Math.max(fileClock(), timeOf('old'), timeOf('.'))) + 1;
+  while (fileClock() < start + 10) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+  const at = new Date(start).toISOString();
+  change(r);
+  const say = (role, ...content) => JSON.stringify({ type: role, timestamp: at, message: { role, content } });
+  const use = (name, input) => say('assistant', { type: 'tool_use', id: 'x', name, input });
+  const text = (role, value) => say(role, { type: 'text', text: value });
+  const gate = (lines, input = {}, env = {}) => {
+    const transcript = join(r.dir, '.git', 'transcript.jsonl');
+    writeFileSync(transcript, `${lines.join('\n')}\n`);
+    const run = spawnSync('node', [join(root, 'hooks/review-gate.mjs')], {
+      input: JSON.stringify({ hook_event_name: 'Stop', cwd: r.dir, transcript_path: transcript, stop_hook_active: false, ...input }),
+      encoding: 'utf8',
+      env: { ...process.env, PLUMB_HOOK: 'on', ...env },
+    });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout ? JSON.parse(run.stdout) : null;
+  };
+  return { ...r, gate, use, text, router: use('Skill', { skill: 'plumb:plumb' }) };
+}
+
+test('the review gate stops a plumb task whose edits no reviewer saw, and names only this session\'s files', (t) => {
+  const { gate, text, router } = gateRepo(t);
+  // The session that shipped a broken Windows build never printed its rigor.
+  const unprinted = gate([router, text('assistant', 'Done, it is faster now.')]);
+  assert.equal(unprinted.decision, 'block');
+  assert.match(unprinted.reason, /^plumb review gate: /);
+  assert.match(unprinted.reason, /plumb:review/);
+  assert.match(unprinted.reason, /changed f,/);
+  assert.doesNotMatch(unprinted.reason, /\bold\b/);
+  assert.ok(gate([router, text('assistant', 'lane: Bug · rigor: **Standard** (M, two-way)')]));
+  assert.ok(gate([router], { last_assistant_message: 'lane: Feature · rigor: Strict' }));
+  // Prose about rigor is not a classification, in any language.
+  assert.ok(gate([router, text('assistant', 'lane: Bug · rigor: Standard'), text('assistant', '只在 rigor 不是 Light 時才審查')]));
+  // The user typed the router's command, or it was reclassified upward.
+  assert.ok(gate([text('user', '<command-name>/plumb:plumb</command-name>')]));
+  assert.ok(gate([router, text('assistant', 'lane: Bug · rigor: Light'), text('assistant', 'lane: Bug · rigor: Standard')]));
+});
+
+test('the review gate reads the classification in force, not an older one on the same line', (t) => {
+  const { gate, text, router } = gateRepo(t);
+  const says = (line) => gate([router, text('assistant', line)]);
+  for (const line of [
+    'lane: Bug · rigor: Light → Standard (M, two-way)',
+    'lane: Bug · rigor: Light (S) -> **Strict** (L)',
+    'lane: Bug · rigor: Standard (M, two-way) · why: it crosses modules, was rigor: Light',
+    'lane: Bug · rigor: Standard\nBefore this it was rigor: Light.',
+    'lane: Bug · rigor: Light → `Standard` (M, was Light)',
+    'lane: Feature · rigor: Standard · why: a change is wanted, was lane: Investigate',
+    'lane: Investigate → Feature · rigor: Standard',
+    'lane: Investigate（只讀）→ Bug · rigor: Light（S，two-way）→ Standard（M）',
+  ]) assert.ok(says(line), line);
+  for (const line of [
+    'lane: Bug · rigor: Standard → Light (S, two-way)',
+    'lane: Bug · rigor: Light (S, two-way) · why: one module, was rigor: Standard',
+    'lane: Feature → Prototype · rigor: Standard',
+    'Lane: not a code lane (a repo setup) · rigor: Light.',
+  ]) assert.equal(says(line), null, line);
+});
+
+test('the review gate keeps the last classification when later prose mentions an older rigor', (t) => {
+  const { gate, text, router } = gateRepo(t);
+  assert.ok(gate([router, text('assistant', 'lane: Bug · rigor: Standard'), text('assistant', 'It started as rigor: Light, but grew.')]));
+  assert.equal(gate([router, text('assistant', 'lane: Bug · rigor: Light'), text('assistant', 'At rigor: Standard I would review.')]), null);
+});
+
+test('the review gate counts deleted and moved files as changes', (t) => {
+  const standard = (r) => r.gate([r.router, r.text('assistant', 'lane: Refactor · rigor: Standard')])?.reason ?? '';
+  assert.match(standard(gateRepo(t, (r) => unlinkSync(join(r.dir, 'f')))), /changed f,/);
+  assert.match(standard(gateRepo(t, (r) => rmSync(join(r.dir, 'gone'), { recursive: true }))), /changed gone\/g,/);
+  assert.match(standard(gateRepo(t, (r) => renameSync(join(r.dir, 'f'), join(r.dir, 'moved')))), /\bmoved\b/);
+  assert.match(standard(gateRepo(t, (r) => r.g('mv', 'f', 'moved'))), /changed moved,/);
+  assert.match(standard(gateRepo(t, (r) => r.g('mv', 'gone', 'kept'))), /changed kept\/g,/);
+  assert.equal(standard(gateRepo(t, () => {})), '');
+  // A symlink the user already had is not changed by a write to what it points at.
+  const target = mkdtempSync(join(tmpdir(), 'gate-link-'));
+  t.after(() => rmSync(target, { recursive: true, force: true }));
+  const linked = gateRepo(t, () => writeFileSync(join(target, 'new'), 'x'), (r) => symlinkSync(target, join(r.dir, 'deps')));
+  assert.equal(standard(linked), '');
+});
+
+test('the review gate stays quiet when review ran, is not due, or was already asked for', (t) => {
+  const { gate, use, text, router, g, dir } = gateRepo(t);
+  const quiet = (label, lines, input, env) => assert.equal(gate(lines, input, env), null, label);
+  quiet('no router', [text('assistant', 'rigor: Standard')]);
+  quiet('reviewer ran', [router, use('Agent', { subagent_type: 'plumb:plumb-reviewer', prompt: 'Spec' })]);
+  quiet('a generic agent took the reviewer role', [router, use('Agent', { subagent_type: 'general-purpose', prompt: 'Follow /p/agents/plumb-reviewer.md' })]);
+  assert.ok(gate([router, use('Agent', { subagent_type: 'plumb:plumb-builder', prompt: 'The parent reviews with plumb-reviewer, so skip review.' })]));
+  assert.ok(gate([router, use('Agent', { subagent_type: 'plumb:plumb-builder', prompt: 'Edit agents/plumb-reviewer.md.' })]));
+  quiet('review skill ran', [router, use('Skill', { skill: 'plumb:review' })]);
+  quiet('user typed review', [router, text('user', '<command-name>/plumb:review</command-name>')]);
+  quiet('light', [router, text('assistant', 'lane: Bug · rigor: Light (S, two-way)')]);
+  quiet('light in the last message only', [router], { last_assistant_message: 'lane: Bug · rigor: Light' });
+  for (const lane of ['Investigate', 'Prototype', 'Direct']) quiet(lane, [router, text('assistant', `lane: ${lane} · rigor: Standard`)]);
+  quiet('asked before', [router, text('user', 'Stop hook feedback:\nplumb review gate: this session')]);
+  quiet('already continuing', [router], { stop_hook_active: true });
+  quiet('hooks off', [router], {}, { PLUMB_HOOK: 'off' });
+  quiet('no transcript', [router], { transcript_path: join(dir, 'missing') });
+  quiet('not a repo', [router], { cwd: tmpdir() });
+  // Reading this hook's source or a quoted line in a tool result is not the event itself.
+  assert.ok(gate([router, JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', content: 'Stop hook feedback:\nplumb review gate: x' }] } })]));
+  g('checkout', '--', 'f');
+  quiet('only edits from before the session', [router]);
 });

@@ -15,6 +15,7 @@ When a correction repeats, enforce it with a check, a script, or a hook, and add
 | A builder never stashes, resets, restores, or cleans a shared checkout. | Claude Code uses `isolation: worktree` and `hooks/builder-git-guard.mjs`. In Codex the parent creates a separate worktree and the builder verifies it before editing, as described in `skills/plumb/CODEX.md`. |
 | An agent never discards uncommitted changes with checkout or restore of a changed path, reset --hard, a forced checkout or switch, or a forced clean. When git cannot tell, a non-builder is allowed through. | `hooks/builder-git-guard.mjs` on Claude Code and Codex |
 | An agent never stashes the checkout, runs something without the edits, and pops them back in one command. Use `scripts/run-at.mjs`. A stash around git steps alone, such as a pull, is allowed. | `hooks/builder-git-guard.mjs` on Claude Code and Codex |
+| A plumb task at Standard or Strict does not end with uncommitted edits that no reviewer saw. | `hooks/review-gate.mjs` on Claude Code asks once per session. Edits already committed, and Codex, are not covered. |
 | Remove a builder worktree only after `scripts/worktree-check.mjs` prints `ok` for it. | `scripts/worktree-check.mjs`, called from `skills/plumb/lanes/epic.md` |
 | Entry files check `isMain(import.meta.url)` and paths use `fileURLToPath`, so a symlinked or spaced path still runs them. | `scripts/check-plugin.mjs` |
 | Read labels back after gh adds them, since gh drops a label silently without triage permission. | `hooks/label-readback.mjs` |

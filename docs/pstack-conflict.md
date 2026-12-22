@@ -9,4 +9,4 @@ pstack 有 SessionStart hook,每次開新 session 都要求先呼叫 `pstack:pot
 
 改完要開新的 session 才會生效。關掉 hook 後,那一邊的 skill 仍可手動呼叫,例如 `/plumb:retro`。
 
-`PLUMB_HOOK=off` 會關掉 plumb 其餘的 hook:git 防護、PR 發佈防護和標籤讀回。它不會停用 skill。
+`PLUMB_HOOK=off` 會關掉 plumb 其餘的 hook:git 防護、PR 發佈防護、標籤讀回和 review 防漏。它不會停用 skill。
