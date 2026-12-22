@@ -17,6 +17,11 @@ export function currentRepo() {
   return top && (git(['remote', 'get-url', 'origin']) ?? top);
 }
 
+// Codex is checked first: started from a Claude Code session, it inherits that session's id too.
+export function currentSession() {
+  return process.env.CODEX_THREAD_ID || process.env.CLAUDE_CODE_SESSION_ID || null;
+}
+
 export function newId(now) {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   return `${stamp}-${randomBytes(2).toString('hex')}`;

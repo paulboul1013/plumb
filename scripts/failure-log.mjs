@@ -4,7 +4,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { appendEvent, currentRepo, git, newId, parseFlags as parseLogFlags, readEvents } from './jsonl-log.mjs';
+import { appendEvent, currentRepo, currentSession, git, newId, parseFlags as parseLogFlags, readEvents } from './jsonl-log.mjs';
 
 const USAGE = `usage: failure-log.mjs add --context <text> --cause <text> --fix <text> [--lane L] [--skill S] [--tag T]...
        failure-log.mjs list [--here | --repo <substring>] [--since YYYY-MM-DD] [--open] [--json]
@@ -30,6 +30,9 @@ function fold(events) {
 
 function findTranscript(session) {
   if (!session) return null;
+  const rollouts = join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'sessions');
+  const rollout = existsSync(rollouts) && readdirSync(rollouts, { recursive: true }).find((file) => file.endsWith(`-${session}.jsonl`));
+  if (rollout) return join(rollouts, rollout);
   const projects = join(homedir(), '.claude', 'projects');
   if (!existsSync(projects)) return null;
   for (const dir of readdirSync(projects)) {
@@ -46,7 +49,7 @@ function add(argv) {
   const now = new Date();
   const id = newId(now);
   const top = git(['rev-parse', '--show-toplevel']);
-  const session = process.env.CLAUDE_CODE_SESSION_ID || null;
+  const session = currentSession();
   appendEvent(logFile, {
     type: 'failure',
     id,

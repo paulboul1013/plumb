@@ -3,7 +3,7 @@
 // /plumb:retro can judge from counts whether an axis earns its cost on each kind of change.
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { appendEvent, currentRepo, git, newId, parseFlags as parseLogFlags, readEvents } from './jsonl-log.mjs';
+import { appendEvent, currentRepo, currentSession, git, newId, parseFlags as parseLogFlags, readEvents } from './jsonl-log.mjs';
 
 const AXES = ['Correctness', 'Standards', 'Spec', 'Proof', 'Adversarial'];
 const OUTCOMES = ['useful', 'trivial', 'wrong'];
@@ -41,7 +41,7 @@ function add(argv) {
     time: now.toISOString(),
     repo: currentRepo(),
     sha: top && git(['rev-parse', '--verify', '-q', 'HEAD']),
-    session: process.env.CLAUDE_CODE_SESSION_ID || null,
+    session: currentSession(),
     axis: flags.axis,
     outcome: flags.outcome,
     change: flags.change,

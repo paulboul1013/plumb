@@ -134,7 +134,7 @@ node --test scripts/test/*.test.mjs  # 腳本測試
 | `review-diff.mjs <ref>` | review 用的完整 diff，含未 commit 與新檔案；`--all` 可用於非 git 目錄 |
 | `record.mjs <slug> <name> -- <cmd>` | 執行驗證指令並存成證據檔 |
 | `run-at.mjs <ref> -- <cmd>` | 在暫時 worktree 對某個版本跑指令，不動工作目錄；`--link <路徑>` 共用被 git 忽略的相依目錄 |
-| `failure-log.mjs add\|list\|encode` | 記錄跨 repo 的錯誤，供 `/plumb:retro` 使用 |
+| `failure-log.mjs add\|list\|encode` | 記錄跨 repo 的錯誤，含 Claude Code 或 Codex 的對話紀錄位置，供 `/plumb:retro` 使用 |
 | `check-tickets.mjs <dir> [--frontier]` | 檢查 ticket 依賴、Acceptance 與 Proof |
 
 ## 授權

@@ -21,11 +21,11 @@ function setup() {
   return { dir, g, log: join(base, 'logs', 'review-findings.jsonl') };
 }
 
-function cli(env, args, session = 'sess-1') {
+function cli(env, args, session = 'sess-1', codexThread = '') {
   return spawnSync('node', [script, ...args], {
     cwd: env.dir,
     encoding: 'utf8',
-    env: { ...process.env, PLUMB_REVIEW_LOG: env.log, CLAUDE_CODE_SESSION_ID: session },
+    env: { ...process.env, PLUMB_REVIEW_LOG: env.log, CLAUDE_CODE_SESSION_ID: session, CODEX_THREAD_ID: codexThread },
   });
 }
 
@@ -56,6 +56,13 @@ test('add records the finding with repo, sha, and session, and prints its id', (
   assert.equal(line.change, 'code');
   assert.equal(line.summary, 'Standards trivial');
   assert.ok(!Number.isNaN(Date.parse(line.time)));
+});
+
+test('add records the Codex thread when Codex runs inside a Claude Code session', () => {
+  const env = setup();
+  const run = cli(env, ['add', '--axis', 'Spec', '--outcome', 'useful', '--change', 'code', '--summary', 's'], 'parent', 'thread-1');
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(JSON.parse(readFileSync(env.log, 'utf8')).session, 'thread-1');
 });
 
 test('stats counts outcomes per axis and change, and reviews as distinct session and sha pairs', () => {

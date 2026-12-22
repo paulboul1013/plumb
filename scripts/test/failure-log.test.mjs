@@ -28,11 +28,11 @@ function repo(base, name, remote) {
   return { dir, g };
 }
 
-function cli(env, cwd, args, session) {
+function cli(env, cwd, args, session, codexThread) {
   return spawnSync('node', [script, ...args], {
     cwd,
     encoding: 'utf8',
-    env: { ...process.env, HOME: env.home, PLUMB_FAILURE_LOG: env.log, CLAUDE_CODE_SESSION_ID: session ?? '' },
+    env: { ...process.env, HOME: env.home, PLUMB_FAILURE_LOG: env.log, CLAUDE_CODE_SESSION_ID: session ?? '', CODEX_THREAD_ID: codexThread ?? '', CODEX_HOME: '' },
   });
 }
 
@@ -68,6 +68,22 @@ test('add records repo, branch, sha, session, and the transcript found under HOM
   assert.equal(md.status, 0);
   for (const text of [id, 'git@example.com:me/one.git', `main@${entry.sha.slice(0, 7)}`, 'Feature/implement', transcript, 'was editing x', 'assumed y', 'did z']) {
     assert.ok(md.stdout.includes(text), `markdown should contain ${text}:\n${md.stdout}`);
+  }
+});
+
+test('add records a Codex thread and its rollout, even when Claude Code started Codex', () => {
+  const env = setup();
+  const { dir } = repo(env.base, 'one');
+  const thread = '01a29743-d896-7e83-a67d-589df1d81886';
+  const day = join(env.home, '.codex', 'sessions', '2026', '12', '21');
+  mkdirSync(day, { recursive: true });
+  const rollout = join(day, `rollout-2026-12-21T14-22-16-${thread}.jsonl`);
+  writeFileSync(rollout, '{}\n');
+  assert.equal(cli(env, dir, ['add', ...required], undefined, thread).status, 0);
+  assert.equal(cli(env, dir, ['add', ...required], 'parent-claude-session', thread).status, 0);
+  for (const entry of listJson(env, dir)) {
+    assert.equal(entry.session, thread);
+    assert.equal(entry.transcript, rollout);
   }
 });
 
