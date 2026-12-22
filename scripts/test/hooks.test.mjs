@@ -127,7 +127,7 @@ test('the git guard stops the main agent from checking out over an uncommitted f
   r.edit('Lib/_weakrefset.py');
   const reason = r.guard('git checkout Lib/_weakrefset.py');
   assert.match(reason ?? '', /Lib\/_weakrefset\.py/);
-  assert.match(reason, /run-at\.mjs" <ref> \[--with <file>\] -- <cmd>/);
+  assert.match(reason, /run-at\.mjs" <ref> \[--with <file>\] \[--link <ignored folder>\] -- <cmd>/);
   assert.match(reason, /ask them to run the command themselves/);
   r.edit('f');
   assert.match(r.guard('git checkout main -- f') ?? '', /\bf\b/);
@@ -238,4 +238,32 @@ test('the builder guard blocks git checkout <path> without --, even on a clean f
   for (const c of ['git checkout some-branch', 'git checkout -', 'git checkout HEAD~0', 'git checkout -b x', 'git checkout -q main']) {
     assert.equal(asBuilder(c), null, c);
   }
+});
+
+test('the git guard stops any agent stashing the checkout to run something and popping it back', () => {
+  const call = (command) => builderReason({ tool_name: 'Bash', tool_input: { command } });
+  for (const command of [
+    // The command that swapped a user's checkout to test the base.
+    'git stash -q -u && (GOOS=windows go build -o /dev/null . ; echo base-windows rc=$?); git stash pop -q; git status --short | wc -l',
+    'git stash push -q -m tag a.zc && ./zc check a.zc 2>&1 | grep error; git stash pop -q',
+    'git -C wt stash && make -C wt; git -C wt stash apply',
+    'git stash save x; for i in 1 2; do npm test; done; git stash pop',
+  ]) assert.match(call(command) ?? '', /run-at\.mjs" <ref>/, command);
+  for (const command of [
+    'git stash',
+    'git stash push -u -m tag',
+    'git stash pop',
+    'git stash list; make; git stash pop',
+    'git stash pop; make; git stash',
+    // Moving the branch under the edits is what a stash is for, and run-at cannot do it.
+    'git stash && git merge --ff-only v0.10.39 | tail -3; git stash pop',
+    'git stash -u; cd sub && git pull --rebase && echo ok; git stash pop',
+    'git commit -m "git stash; make; git stash pop"',
+    'git stash || exit 1; git pull --rebase 2>&1 | sed -n 1,3p; git stash pop',
+    'set +e; git stash; for b in a b; do git fetch origin $b; echo $b; done; ls; sleep 1; git stash pop',
+  ]) assert.equal(call(command), null, command);
+  assert.equal(call('git stash && gh pr checkout 12 && git stash pop'), null);
+  assert.ok(call('git stash; for i in 1 2; do ./run $i; done; git stash pop'));
+  // run-at can bisect, since a throwaway worktree has its own HEAD.
+  assert.ok(call('git stash; git bisect start HEAD v1; git bisect run make test; git bisect reset; git stash pop'));
 });

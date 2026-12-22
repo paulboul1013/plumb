@@ -110,7 +110,7 @@ node <plumb 目錄>/scripts/check-tickets.mjs .plumb/<功能名>/tickets --front
 | Hook | 作用 |
 | --- | --- |
 | SessionStart（只有 Codex） | 告知 plumb 的安裝路徑 |
-| PreToolUse（git 防護） | 擋下會丟掉未 commit 內容的 git 指令（`reset --hard`、`checkout --`、`clean -f` 等）；對 `plumb-builder` 更嚴格，連 `stash` 也擋 |
+| PreToolUse（git 防護） | 擋下會丟掉未 commit 內容的 git 指令（`reset --hard`、`checkout --`、`clean -f` 等）；也擋下同一行「stash、跑指令、再 pop」（中間只有 git 指令時放行），改用 `scripts/run-at.mjs`；對 `plumb-builder` 更嚴格，連 `stash` 也擋 |
 | PreToolUse（PR 發佈） | 擋下直接改 PR 內文的寫法，改用 `scripts/pr-publish.mjs` 檢查後再送 |
 | PostToolUse（標籤讀回） | gh 加標籤後讀回確認，沒權限被默默丟掉時會提醒 |
 

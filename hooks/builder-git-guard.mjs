@@ -2,11 +2,12 @@
 // PreToolUse guard against git commands that discard uncommitted work.
 // A plumb-builder may not rewrite or discard working-tree state at all, because a worktree can fall back
 // to the parent's checkout and sweep up its uncommitted work. Every other agent is stopped only when git,
-// asked in the command's own repo, says the command would lose uncommitted content.
+// asked in the command's own repo, says the command would lose uncommitted content, or when it stashes the
+// checkout only to run something without the edits.
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { commands, gitInvocation } from './shell-commands.mjs';
+import { commands, gitInvocation, program } from './shell-commands.mjs';
 import { isMain } from '../scripts/entry.mjs';
 import { hiddenEdits } from '../scripts/hidden-edits.mjs';
 
@@ -22,6 +23,7 @@ const DESTRUCTIVE = {
 };
 
 const RUN_AT = 'node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs"';
+const OVERLAYS = '[--with <file>] [--link <ignored folder>]';
 
 // Run git in `dir` and return its stdout, or null when git fails, so a broken probe never blocks.
 function git(dir, args) {
@@ -182,16 +184,44 @@ const LOSES = {
 
 function reasonFor(sub, lost) {
   return `\`git ${sub}\` would discard uncommitted changes in ${listed(lost)}. ` +
-    `To run something against another ref, use \`${RUN_AT} <ref> [--with <file>] -- <cmd>\` instead of swapping files; ` +
+    `To run something against another ref, use \`${RUN_AT} <ref> ${OVERLAYS} -- <cmd>\` instead of swapping files; ` +
     'it runs in a throwaway worktree and leaves this checkout alone. ' +
     'If the user asked to discard these changes, ask them to run the command themselves.';
+}
+
+// Commands that only report or steer the shell, so a stash around them and git is for moving the branch
+// under the edits, which run-at cannot do.
+const PASSIVE = new Set(['git', 'gh', 'cd', 'echo', 'printf', 'true', 'false', ':', 'test', '[', '[[', 'set', 'export', 'unset', 'trap', 'exit', 'sleep', 'date', 'pwd',
+  'ls', 'cat', 'head', 'tail', 'grep', 'rg', 'sed', 'awk', 'cut', 'tr', 'sort', 'uniq', 'wc', 'tee', 'seq', 'for']);
+
+// Whether one command line stashes the checkout, runs something on what is left, and pops the edits back.
+// If the middle hangs or is killed, the edits stay in the stash, which every worktree of the repo shares.
+function stashRoundTrip(argvs) {
+  const action = (argv) => {
+    const [sub, first = 'push'] = gitInvocation(argv)?.args ?? [];
+    return sub !== 'stash' ? null : first.startsWith('-') || first === 'save' ? 'push' : first;
+  };
+  const push = argvs.findIndex((argv) => action(argv) === 'push');
+  const pop = argvs.findLastIndex((argv) => ['pop', 'apply'].includes(action(argv)));
+  return push >= 0 && argvs.slice(push + 1, Math.max(pop, 0)).some((argv) => {
+    const [name] = program(argv);
+    const [sub, first] = gitInvocation(argv)?.args ?? [];
+    if (sub === 'bisect' && first === 'run') return true;
+    return name !== undefined && !PASSIVE.has(name);
+  });
 }
 
 export function blockReason(input) {
   if (input.tool_name !== 'Bash') return null;
   const isBuilder = /plumb-builder$/.test(input.agent_type ?? '');
   let dir = input.cwd || process.cwd();
-  for (const argv of commands(String(input.tool_input?.command ?? ''))) {
+  const argvs = commands(String(input.tool_input?.command ?? ''));
+  if (!isBuilder && stashRoundTrip(argvs)) {
+    return 'This stashes the checkout, runs something, and pops the stash. If the run hangs or is killed, the uncommitted work stays in the stash. ' +
+      `To run something against another ref, use \`${RUN_AT} <ref> ${OVERLAYS} -- <cmd>\` instead; ` +
+      'it runs in a throwaway worktree and leaves this checkout alone.';
+  }
+  for (const argv of argvs) {
     if (argv[0] === 'cd') { dir = cd(dir, argv); continue; }
     const call = gitInvocation(argv);
     if (!call) continue;
@@ -200,7 +230,7 @@ export function blockReason(input) {
     if (isBuilder) {
       if (!DESTRUCTIVE[sub]?.(args, cwd)) continue;
       return `plumb-builder may not run \`git ${sub}\`: it can discard or hide uncommitted work in a shared checkout. ` +
-        `To run something against the base, use \`${RUN_AT} <base> -- <command>\`, ` +
+        `To run something against the base, use \`${RUN_AT} <base> ${OVERLAYS} -- <command>\`, ` +
         'which runs it in a throwaway worktree and leaves this checkout alone.';
     }
     const lost = cwd === null ? null : LOSES[sub]?.(args, cwd);
