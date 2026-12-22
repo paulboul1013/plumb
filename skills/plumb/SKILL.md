@@ -54,7 +54,7 @@ Each lane step names a skill. The rigor decides how it runs.
 | Design | Name the data shape. | `design` with one shape. | `design` with two or three competing shapes. |
 | Tests | Run the closest existing check. | Test-first at the agreed seams, as `implement` says. | The same, plus a characterization pin before any edit. |
 | Proof | Run it once and show the output. | `prove` on the real surface. | `prove`, plus the same scenario on the base branch. |
-| Review | Read your own diff. | `review` on the Standards and Spec axes. | `review` on all axes, plus the adversarial panel. |
+| Review | Read your own diff. | `review` on Spec, plus Correctness for code or Standards for `.md` prose. | `review` on Standards, Spec, and Proof, plus the adversarial panel. |
 
 Your first output after reading this skill is the call, as one line, before any edit. Name the design door (`design door: new orders table`) and each action door (`action door: deletes a test note during prove`) when there is one.
 

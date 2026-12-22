@@ -28,7 +28,7 @@ Also read the review findings log, which counts each review axis's findings by o
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/review-log.mjs" stats
 ```
 
-Once an axis's code line shows 10 or more reviews, if most of those findings are trivial or wrong, propose narrowing that axis on code changes to what a documented rule or check covers, and keep it unchanged for prose. Fewer than 10 reviews is not enough to decide.
+Once an axis's code line shows 10 or more reviews, if most of those findings are trivial or wrong, propose narrowing that axis on code changes to what a documented rule or check covers, and keep it unchanged for prose. Fewer than 10 reviews is not enough to decide. Standards on code was narrowed this way on 2026-12-22, so judge it, and the Correctness axis that replaced it at Standard, from `stats --since 2026-12-23`.
 
 ## 2. Pick the strongest fix for each
 

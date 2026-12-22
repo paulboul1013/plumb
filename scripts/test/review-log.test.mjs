@@ -79,6 +79,16 @@ test('stats counts outcomes per axis and change, and reviews as distinct session
   assert.deepEqual(standards.prose, { useful: 0, trivial: 0, wrong: 1, reviews: 1 });
 });
 
+test('the review skill names exactly the axes the script accepts', () => {
+  const skill = readFileSync(fileURLToPath(new URL('../../skills/review/SKILL.md', import.meta.url)), 'utf8');
+  const named = skill.match(/review-log\.mjs" add --axis <([^>]+)>/)[1].split('|');
+  const env = setup();
+  const accepted = cli(env, ['add', '--axis', 'none']).stderr.match(/--axis must be one of (.+)/)[1].split(', ');
+  assert.deepEqual(named, accepted);
+  for (const axis of named) add(env, axis, 'useful', 'code');
+  assert.deepEqual(statsJson(env).map((row) => row.axis), named);
+});
+
 test('a new commit in the same session counts as another review', () => {
   const env = setup();
   add(env, 'Proof', 'useful', 'code', 'sess-1');

@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { appendEvent, currentRepo, git, newId, parseFlags as parseLogFlags, readEvents } from './jsonl-log.mjs';
 
-const AXES = ['Standards', 'Spec', 'Proof', 'Adversarial'];
+const AXES = ['Correctness', 'Standards', 'Spec', 'Proof', 'Adversarial'];
 const OUTCOMES = ['useful', 'trivial', 'wrong'];
 const CHANGES = ['code', 'prose'];
 
