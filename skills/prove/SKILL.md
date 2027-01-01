@@ -42,13 +42,19 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-steps.mjs" find
 
 ## Record the evidence
 
-The parent runs each proof command through the recorder, so the output survives a cleared temp dir:
+Record each proof once. On Codex with Bash use the first command. Else use the second. Never replay a command just to recover a log.
+
+```bash
+bash "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record.sh" <slug> <name> -- <command> [args...]
+```
 
 ```
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record.mjs" <slug> <name> -- <command> [args...]
 ```
 
-`<slug>` is the feature or ticket slug, and `<name>` names the check, such as `unit` or `cli-total`. It runs the command from the repo root, streams its output as usual, keeps its exit code, and saves `.plumb/<slug>/evidence/<time>-<name>.log` with the command, the commit, the diff digest, and the exit code above the output. The last stderr line prints the path. `.plumb/` stays out of git through `.git/info/exclude`. Save a screenshot under the same `.plumb/<slug>/evidence/` directory.
+Bash captures stdout and stderr separately. Treat `dirty-unverified` as evidence for inspection only, never as a reusable diff digest.
+
+`<slug>` is the feature or ticket slug, and `<name>` names the check, such as `unit` or `cli-total`. It runs the command from the repo root, returns its output (Bash buffers it until exit), keeps its exit code, and saves `.plumb/<slug>/evidence/<time>-<name>*.log` with the command, the commit, the tree state, and the exit code above the output. The last stderr line prints the path. `.plumb/` stays out of git through `.git/info/exclude`. Save a screenshot under the same `.plumb/<slug>/evidence/` directory.
 
 ## Run against the base
 

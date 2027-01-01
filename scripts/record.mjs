@@ -16,7 +16,16 @@ function usage(message) {
 }
 
 function git(args, cwd) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  try {
+    return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  } catch (error) {
+    if (!['EPERM', 'EACCES', 'ENOENT'].includes(error.code)) throw error;
+    const hint = process.argv[2] === '--digest'
+      ? 'Digest unavailable. Do not reuse this check.'
+      : 'Proof command did not start. If Bash and Git are available, use bash scripts/record.sh with the same arguments.';
+    console.error(`Git unavailable (${error.code}). ${hint}`);
+    process.exit(1);
+  }
 }
 
 function excludePlumb(root) {

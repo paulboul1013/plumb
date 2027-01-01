@@ -1,6 +1,6 @@
 {
   "name": "plumb",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Route engineering tasks by size and reversibility, then verify and review the result.",
   "author": {
     "name": "paulboul1013"

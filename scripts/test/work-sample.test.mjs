@@ -10,6 +10,7 @@ function setup(t, skill) {
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   assert.ok(task);
   assert.equal(existsSync(join(cwd, 'work-samples.json')), false);
+  assert.ok(existsSync(join(cwd, '.lab/scripts/record.sh')));
   const run = (command, ...args) => spawnSync(command, args, { cwd, encoding: 'utf8' });
   assert.equal(run('git', 'status', '--porcelain').stdout, '');
   return { cwd, run, node: (...args) => run(process.execPath, ...args) };

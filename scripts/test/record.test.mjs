@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, symlinkSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -116,4 +116,60 @@ test('two records with the same name in the same second both survive', () => {
   const paths = [1, 2].map(() => record(dir, ['s', 'same', '--note'], 'x').stderr.trim().split('\n').at(-1));
   assert.notEqual(paths[0], paths[1]);
   assert.equal(readdirSync(join(dir, '.plumb', 's', 'evidence')).length, 2);
+});
+
+const bashRecorder = fileURLToPath(new URL('../record.sh', import.meta.url));
+const bashTest = process.platform === 'win32' ? test.skip : test;
+function capture(dir, args, input) {
+  return spawnSync('bash', [bashRecorder, 'cli', 'proof', ...args], { cwd: dir, encoding: 'utf8', input });
+}
+
+bashTest('shell recorder preserves streams, argv and status and never repeats the command', () => {
+  const { dir, g } = repo();
+  const run = capture(dir, ['--', 'bash', '-c', 'echo run >> count; echo "$1"; echo warning >&2; exit 7', '_', 'space ; literal']);
+  assert.equal(run.status, 7, run.stderr);
+  assert.equal(readFileSync(join(dir, 'count'), 'utf8'), 'run\n');
+  assert.equal(run.stdout, 'space ; literal\n');
+  assert.match(run.stderr, /^warning\n/);
+  const log = savedLog(run);
+  assert.equal(header(log, 'exit'), '7');
+  assert.equal(header(log, 'sha'), g('rev-parse', 'HEAD'));
+  assert.equal(header(log, 'diff'), 'clean');
+  assert.match(log, /stdout:\nspace ; literal\n/);
+  assert.match(log, /stderr:\nwarning\n/);
+  assert.equal(g('status', '--porcelain'), '?? count');
+});
+
+bashTest('shell proof logs remain distinct and a dirty checkout never claims a clean digest', () => {
+  const { dir } = repo();
+  writeFileSync(join(dir, 'a.txt'), 'changed');
+  const run = capture(dir, ['--', 'printf', 'ok']);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(header(savedLog(run), 'diff'), 'dirty-unverified');
+  const note = savedLog(capture(dir, ['--note'], 'manual observation'));
+  assert.equal(header(note, 'exit'), undefined);
+  assert.match(note, /manual observation/);
+  assert.equal(readdirSync(join(dir, '.plumb/cli/evidence')).length, 2);
+});
+
+bashTest('shell recorder refuses unsafe paths and missing commands before execution', () => {
+  const { dir } = repo();
+  for (const args of [['../outside', 'x', '--', 'touch', 'ran'], ['a', 'x', '--']]) {
+    const result = spawnSync('bash', [bashRecorder, ...args], { cwd: dir });
+    assert.equal(result.status, 2);
+  }
+  symlinkSync(dir, join(dir, '.plumb'));
+  const run = capture(dir, ['--', 'touch', 'ran']);
+  assert.notEqual(run.status, 0);
+  assert.ok(!existsSync(join(dir, 'ran')));
+});
+
+test('when Git cannot start the Node recorder reports that the command never ran', () => {
+  const { dir } = repo();
+  const run = spawnSync(process.execPath, [script, 'cli', 'proof', '--', 'ignored'], {
+    cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: dir },
+  });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /command did not start/);
+  assert.match(run.stderr, /record\.sh/);
 });

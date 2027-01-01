@@ -9,7 +9,7 @@ Map decision dependencies. Look up facts (delegate wide searches if allowed), bl
 
 ## Ask in rounds
 
-Ask all open decisions with settled prerequisites together. Cite project evidence for settled constraints. Do not reopen them as choices. Recompute after each round. Phrase questions so yes accepts your recommendation.
+In the last interactive round, reserve the final question for build confirmation, even with one open decision. Ask all decisions with settled prerequisites together. Cite project evidence for settled constraints. Do not reopen them as choices. Recompute after each round. Phrase questions so yes accepts your recommendation.
 
 ```
 **Q1. <title>.** <the question, with the options if there are any>
@@ -35,4 +35,8 @@ If the user said to run unattended, take each recommended answer and continue. F
 
 ## Done
 
-Cover every branch. Present the goal, numbered acceptance criteria and exclusions. Unless unattended, confirm before building. Include "Build this?" (recommend yes) and any required `design` seam approval in the final decision round. If all decisions are settled, ask only for confirmation.
+Present the goal, numbered acceptance criteria and exclusions. Include any `design` seam decision in the same round. Unless unattended, end with this question (the only one if everything else is settled):
+
+> **Build this?** Once your choices above are applied, should implementation proceed? Recommended: Yes.
+
+Wait for confirmation. A recommendation on an open choice is not approval to build.

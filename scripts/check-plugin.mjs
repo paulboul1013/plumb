@@ -54,7 +54,7 @@ export function checkPlugin(root) {
     const text = readFileSync(file, 'utf8');
     const prose = text.replace(/^```[\s\S]*?^```/gm, '');
     text.split('\n').forEach((line, i) => {
-      for (const [, script] of line.matchAll(/\}\/(scripts\/[\w.-]+\.mjs)\b/g)) {
+      for (const [, script] of line.matchAll(/\}\/(scripts\/[\w.-]+\.(?:mjs|sh))\b/g)) {
         if (!statSync(join(root, script), { throwIfNoEntry: false })?.isFile()) {
           errors.push(`${rel(file)}:${i + 1}: missing ${script}. Update the plugin command to an existing script.`);
         }

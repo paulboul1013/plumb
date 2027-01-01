@@ -20,7 +20,7 @@ export function createSample(skill) {
   put('.gitignore', '.lab/\n.plumb/');
   mkdirSync(join(cwd, '.lab'));
   const scripts = new URL('../scripts/', import.meta.url);
-  for (const file of readdirSync(scripts).filter(name => name.endsWith('.mjs'))) {
+  for (const file of readdirSync(scripts).filter(name => name.endsWith('.mjs') || name === 'record.sh')) {
     cpSync(new URL(file, scripts), join(cwd, '.lab/scripts', file));
   }
   cpSync(new URL('../skills/plumb/', import.meta.url), join(cwd, '.lab/skills/plumb'), { recursive: true });

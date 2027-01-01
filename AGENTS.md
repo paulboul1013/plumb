@@ -9,6 +9,7 @@ When a correction repeats, enforce it with a check, a script, or a hook, and add
 | No long dashes in skill prose. | `scripts/check-plugin.mjs` |
 | Refer to a user-invoked skill as `/plumb:<name>`. | `scripts/check-plugin.mjs` |
 | User-invoked skills have matching invocation policies on Claude Code and Codex. | `scripts/check-plugin.mjs` |
+| Bash evidence preserves the exit code and both streams without replaying a command. | `scripts/test/record.test.mjs` |
 | Skill commands point to installed plugin scripts. | `scripts/check-plugin.mjs` |
 | Review narrowing candidates use code review history only. | `scripts/review-log.mjs candidates` |
 | The router's Skills list names every skill, and only those. | `scripts/check-plugin.mjs` |

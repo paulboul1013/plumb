@@ -182,6 +182,7 @@ node evals/run-evals.mjs rounds "$trial"/{1,2,3}{base,new}.jsonl
 | 腳本 | 用途 |
 | --- | --- |
 | `review-diff.mjs <ref>` | review 用的完整 diff，含未 commit 與新檔案；`--all` 可用於非 git 目錄 |
+| `bash scripts/record.sh <slug> <name> -- <cmd>` | Codex 有 Bash 時使用，分開保存 stdout、stderr 與退出碼。若標記 `dirty-unverified`，審查時要重跑檢查。只執行一次，不要為了補紀錄重複進行有副作用的操作。 |
 | `record.mjs <slug> <name> -- <cmd>` | 執行驗證指令並存成證據檔 |
 | `run-at.mjs <ref> -- <cmd>` | 在暫時 worktree 對某個版本跑指令，不動工作目錄；`--link <路徑>` 共用被 git 忽略的相依目錄 |
 | `failure-log.mjs add\|list\|encode` | 記錄跨 repo 的錯誤，含 Claude Code 或 Codex 的對話紀錄位置，供 `/plumb:retro` 使用 |

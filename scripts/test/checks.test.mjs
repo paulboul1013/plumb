@@ -424,6 +424,8 @@ test('a broken script command in a skill reports its source and missing target',
   const dir = pluginCopy();
   const path = join(dir, 'skills/prove/SKILL.md');
   const original = readFileSync(path, 'utf8');
+  writeFileSync(path, original.replace('/scripts/record.sh', '/scripts/missing-record.sh'));
+  assert.ok(checkPlugin(dir).some(e => e.startsWith('skills/prove/SKILL.md:') && e.includes('missing-record.sh')));
   writeFileSync(path, original.replace('/scripts/verify-steps.mjs', '/scripts/missing-steps.mjs'));
   assert.ok(checkPlugin(dir).some(e => e.startsWith('skills/prove/SKILL.md:') && e.includes('missing-steps.mjs')));
   writeFileSync(path, original);
