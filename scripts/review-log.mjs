@@ -11,6 +11,7 @@ const CHANGES = ['code', 'prose'];
 
 const USAGE = `usage: review-log.mjs add --axis <${AXES.join('|')}> --outcome <${OUTCOMES.join('|')}> --change <${CHANGES.join('|')}> --summary <text>
        review-log.mjs stats [--since YYYY-MM-DD] [--json]
+       review-log.mjs candidates
 log file: $PLUMB_REVIEW_LOG, default ~/.plumb/review-findings.jsonl`;
 
 function usage(message) {
@@ -88,7 +89,20 @@ function stats(argv) {
   }
 }
 
+// Standards and Correctness changed scope on 2026-12-22. Earlier samples
+// describe a different review policy. Suggestions never alter that policy.
+function candidates(argv) {
+  if (argv.length) usage('candidates takes no arguments');
+  const eligible = readEvents(logFile).filter(e =>
+    e?.type === 'finding' && e.change === 'code' && OUTCOMES.includes(e.outcome)
+    && (!['Standards', 'Correctness'].includes(e.axis) || String(e.time ?? '') >= '2026-12-23'));
+  const suggestions = aggregate(eligible)
+    .filter(({ code }) => code.reviews >= 10 && code.wrong + code.trivial > code.useful)
+    .map(({ axis, code }) => ({ axis, ...code }));
+  console.log(JSON.stringify(suggestions, null, 2));
+}
+
 const [command, ...rest] = process.argv.slice(2);
-const commands = { add, stats };
+const commands = { add, stats, candidates };
 if (!commands[command]) usage(command ? `unknown command "${command}"` : 'missing command');
 commands[command](rest);

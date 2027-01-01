@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/plumb-icon.png" alt="plumb icon" width="140"></p>
 
-![plumb 高速公路：任務經路由交流道分到 6 條車道並判定車種（嚴謹度），每台車都過同一排 ETC 門架（步驟），車種越大每一站做得越重](docs/plumb-workflow.png)
+![plumb 高速公路：任務經路由交流道分到不同車道並判定車種（嚴謹度），每台車都過同一排 ETC 門架（步驟），車種越大每一站做得越重](docs/plumb-workflow.png)
 
 給 coding agent 用的工程流程：每個任務先分**車道**（lane），再依大小與可逆性定**嚴謹度**（rigor），做完拿真實結果驗證。
 
@@ -45,12 +45,12 @@ lane: Bug · rigor: Light (S, two-way) · why: 只改 cart.js 的加總邏輯
 | 車道 | 什麼時候 | 例子 |
 | --- | --- | --- |
 | Investigate | 只是問問題，只讀不改 | 「這個 retry 機制怎麼運作？」 |
-| Prototype | 跑起來才能回答的設計問題 | 「列表用卡片還是表格？做出來看看」 |
-| Bug | 壞了、慢了、時好時壞 | 「數量 2 的時候總價算錯」 |
+| Prototype | 只交付實驗結果或可丟棄的示範 | 「列表用卡片還是表格？做出來看看」 |
+| Direct | 單檔機械式修改，S、可逆、驗證明確，沒有設計或操作風險。排除權限、資安、金流、資料遷移與公開契約 | 修正 README 錯字 |
+| Bug | 修正既有錯誤（含公開 API 拼字錯誤）、效能退化或不穩定 | 「數量 2 的時候總價算錯」 |
 | Refactor | 結構要變、行為不變 | 「把 auth 模組拆成兩個檔案」 |
-| Feature | 新行為，一個 session 做得完 | 「訂單加上折扣碼功能」 |
+| Feature | 本次交付可用的新行為，即使要先做設計實驗 | 「訂單加上折扣碼功能」 |
 | Epic | 跨 session，或終點還看不清楚 | 「我們要做多租戶，先規劃」 |
-| Direct | 單檔、檢查明顯、沒有設計選擇 | 改一行設定 |
 
 分類不對就直接糾正，例如「這是單向改動，用 Strict」。
 
@@ -133,6 +133,49 @@ push 前會自動再跑一次，檢查的是要 push 的 commit，沒過就拒�
 ```bash
 git config core.hooksPath .githooks
 ```
+
+若已有自訂 hooks，先確認如何整合再切換。上面的插件檢查會列出 Git 使用的路徑，也會檢查 pre-push 是否存在且可執行，不會改寫 Git 設定。
+
+### 精簡 Skill 指令
+
+v0.3.0 將 [pstack 的 no-prose 方法](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/no-prose) 納入 `/plumb:retro`。先盤點每個入口檔，再把能判斷的規則移到程式。用會觸發錯誤的案例確認檢查有效，才刪除重複說明。保留需要判斷的例外、操作權限和安全限制。
+
+```bash
+node scripts/skill-audit.mjs
+node scripts/review-log.mjs candidates
+```
+
+第一個指令列出各 `SKILL.md` 的 UTF-8 位元組數及跨檔重複段落。它不會自動刪文。獨立呼叫的 Skill 可能都需要相同的指引。第二個指令只提供建議，沒有候選項目時輸出空陣列。插件檢查也會攔截指向不存在腳本的插件指令。
+
+精簡路由前固定題庫與判準。每個版本都用相同題目，模型只看到任務和當版指令。逐題比較三輪答對次數，個別退步就調查。請分開檢視已快取和未快取輸入，並保留慢速呼叫。路由測試只涵蓋分類，其他 Skill 要用各自的任務驗證。
+
+### 路由評測
+
+用同一組 48 題（原有 36 題與新增 12 題）比較兩版路由。以下在儲存庫根目錄執行，修改前先保存舊版路由。若已有快照，直接用它取代 base.md。
+
+```bash
+trial=$(mktemp -d)
+cp skills/plumb/SKILL.md "$trial/base.md"
+# 修改路由後再產生兩份題目
+node evals/run-evals.mjs prompts "$trial/base.md" > "$trial/base.jsonl"
+node evals/run-evals.mjs prompts > "$trial/new.jsonl"
+```
+
+每題開獨立對話，只給模型該列的 `prompt`，固定模型和設定，不載入其他插件或答案。每版每輪各存一份 48 列的 JSONL，每列保留題號和原始回覆，例如 `{"id":"03","output":"lane: Direct · rigor: Light"}`。可選填總 token 數 `tokens`、耗時 `elapsedMs`、提問次數 `questions`。要比較某項數據，兩版每題都要有該欄的非負整數。
+
+```bash
+node evals/run-evals.mjs score "$trial/1new.jsonl"
+node evals/run-evals.mjs compare "$trial/1base.jsonl" "$trial/1new.jsonl"
+node evals/run-evals.mjs rounds "$trial"/{1,2,3}{base,new}.jsonl
+```
+
+`score` 要求車道與嚴謹度都正確，錯答或漏答回傳 1。`compare` 要求兩份答案齊全，列出改善、退步、持續答錯的題號及成本合計，有退步回傳 1。`rounds` 依序讀取每輪的舊版和新版，合計各題答對次數及用量，任一題答對次數下降就回傳 1。三輪共 288 次呼叫，建議每輪交替兩版先後順序。格式錯誤或同一份檔案內題號重複回傳 2。工具只產生題目和評分，不呼叫模型。自動化測試用固定答案驗證評分器，無法代表實際模型表現。
+
+### 實作評測
+
+執行 `node evals/work-sample.mjs diagnose` 會建立一個新的本機暫存 Git 專案，輸出目錄與任務。可改用 `align`、`prove` 或 `node evals/work-sample.mjs retro`。這個指令不會呼叫模型。四種情境分別測試需求確認、排序錯誤重現、CLI 退出碼和歷史資料驗證。
+
+每次使用新專案，讓模型只看到當版 Skill、任務和專案。將插件根目錄設為該專案的 `.lab`，日誌指向其中的 `failures.jsonl` 和 `reviews.jsonl`（環境變數 `PLUMB_FAILURE_LOG`、`PLUMB_REVIEW_LOG`）。不用外部服務。依 `evals/work-samples.json` 的四項標準核對實際指令、輸出、證據和 Git 變更。將錄製器失敗與產品驗收失敗分開記錄。三輪各自評分，另列路由結果。
 
 其他腳本：
 

@@ -140,3 +140,32 @@ test('an empty log says so, and a malformed line is skipped with a warning', () 
   assert.match(run.stdout, /Spec code: useful 1, trivial 1, wrong 0 \(reviews: 1\)/);
   assert.match(run.stderr, /warning: .*line 2/);
 });
+
+function candidates(rows) {
+  const env = setup();
+  mkdirSync(join(env.dir, '..', 'logs'));
+  writeFileSync(env.log, rows.map(row => JSON.stringify(row)).join('\n'));
+  const run = cli(env, ['candidates']);
+  assert.equal(run.status, 0, run.stderr);
+  return JSON.parse(run.stdout);
+}
+
+function examples(n, overrides = {}) {
+  return Array.from({ length: n }, (_, i) => ({
+    type: 'finding', time: '2026-12-23T00:00:00Z', change: 'code', axis: 'Proof',
+    session: 's' + i, sha: 'abc', outcome: 'wrong', ...overrides,
+  }));
+}
+
+test('retro only flags strict majorities from at least ten distinct code reviews', () => {
+  assert.deepEqual(candidates([...examples(9), ...examples(3), ...examples(10, { change: 'prose' })]), []);
+  assert.deepEqual(candidates([...examples(10), ...examples(10, { outcome: 'useful' })]), []);
+  assert.deepEqual(candidates([...examples(10), ...examples(9, { outcome: 'useful' })]),
+    [{ axis: 'Proof', useful: 9, trivial: 0, wrong: 10, reviews: 10 }]);
+});
+
+test('retro uses the policy start date only for Standards and Correctness', () => {
+  const old = ['Spec', 'Standards', 'Correctness'].flatMap(axis => examples(10, { axis, time: '2026-12-22T23:59:59Z' }));
+  assert.deepEqual(candidates(old).map(row => row.axis), ['Spec']);
+  assert.deepEqual(candidates(examples(10, { axis: 'Standards', outcome: 'trivial' })).map(row => row.axis), ['Standards']);
+});

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain } from './entry.mjs';
@@ -54,6 +54,11 @@ export function checkPlugin(root) {
     const text = readFileSync(file, 'utf8');
     const prose = text.replace(/^```[\s\S]*?^```/gm, '');
     text.split('\n').forEach((line, i) => {
+      for (const [, script] of line.matchAll(/\}\/(scripts\/[\w.-]+\.mjs)\b/g)) {
+        if (!statSync(join(root, script), { throwIfNoEntry: false })?.isFile()) {
+          errors.push(`${rel(file)}:${i + 1}: missing ${script}. Update the plugin command to an existing script.`);
+        }
+      }
       if (line.includes('—')) errors.push(`${rel(file)}:${i + 1}: long dash; rewrite the sentence with a period, comma, or colon`);
       if (/\.\.\.HEAD\b/.test(line) && !/review-diff|commits only|misses uncommitted/.test(line)) {
         errors.push(`${rel(file)}:${i + 1}: \`...HEAD\` diff misses uncommitted and untracked work; use \`node "\${CLAUDE_PLUGIN_ROOT}/scripts/review-diff.mjs" <ref>\``);
@@ -103,14 +108,32 @@ export function checkPlugin(root) {
 }
 
 // git runs .githooks/pre-push only in a clone that asks for it. An installed copy of the plugin has no .git.
-function pushGate(root) {
-  if (!existsSync(join(root, '.git')) || !existsSync(join(root, '.githooks'))) return [];
-  let path = '.git/hooks';
+export function pushGate(root) {
+  if (!existsSync(join(root, '.git'))) return [];
+  const hook = '.githooks/pre-push';
+  const expected = join(root, hook);
+  let active;
   try {
-    path = execFileSync('git', ['config', '--get', 'core.hooksPath'], { cwd: root, encoding: 'utf8' }).trim();
-  } catch {}
-  if (resolve(root, path) === join(root, '.githooks')) return [];
-  return ['.githooks/pre-push is off in this clone, so a push runs no checks; run `git config core.hooksPath .githooks`'];
+    active = execFileSync('git', ['rev-parse', '--git-path', 'hooks/pre-push'], {
+      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    }).trimEnd();
+  } catch (error) {
+    return [`Cannot locate the Git pre-push hook: ${error.stderr?.trim() || error.message}`];
+  }
+  const errors = [];
+  if (resolve(root, active) !== expected) {
+    errors.push(`${hook} is off in this clone (Git uses ${active}). Check for custom hooks before running git config core.hooksPath .githooks`);
+  }
+  if (!statSync(expected, { throwIfNoEntry: false })?.isFile()) {
+    errors.push(`${hook} is missing or not a file. Check git status -- ${hook}`);
+  } else {
+    try {
+      accessSync(expected, constants.X_OK);
+    } catch {
+      errors.push(`${hook} is not executable. Run chmod +x ${hook}`);
+    }
+  }
+  return errors;
 }
 
 if (isMain(import.meta.url)) {

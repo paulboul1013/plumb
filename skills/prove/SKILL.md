@@ -31,7 +31,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-steps.mjs" find
 
 - Show the command and its output. A claim without output is a guess.
 - Script the check when you can, so a reviewer can re-run it. A one-off eyeball is weaker.
-- Wrong surface or inconclusive is not a pass. Say so plainly.
+- Check each acceptance clause independently, including output and exit status. A correct message cannot compensate for a wrong status. Mark untested or wrong-surface claims inconclusive.
 - When the check fails, suspect the check before the system. Confirm it can go red.
 - A comparison, such as old against new or the base branch against yours, counts only after it has caught a known-bad change for each output it compares, and only when it refuses on missing input instead of reporting a match. The `diagnose` skill describes these controls.
 - Red is a colour, not a measurement. An exception, an empty result, and a real mismatch all fail a check, so quote the failure's content, such as the assertion's diff, and confirm it is the disagreement you predicted.
@@ -58,7 +58,7 @@ Never swap files in the working checkout to reach the base. A restore can overwr
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record.mjs" <slug> base -- node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs" <base> --with <test file> -- <test command>
 ```
 
-`run-at` keeps the command's exit code, kills it after `--timeout` seconds (600 by default), and removes the worktree afterwards. The worktree has no ignored files, so when the command needs an ignored folder, such as installed dependencies, share it with `--link <path>`. The link points at the original, so do not link a folder the command writes to, such as a build directory, or one that leads back to your sources, such as a Python environment with an editable install. `run-at` refuses a folder with such a symlink, but cannot see other kinds of link. To run several commands in one base worktree, add `--keep`, run them in the path it prints, then run the removal command it prints. Run a long background verification with `--tree` in place of `<base>`, so it runs against a snapshot of the current tree and later edits or rebuilds do not change what it sees. The snapshot holds tracked and untracked files but not ignored ones, so build inside it as part of the command.
+Use `--timeout` to override 600 seconds. Ignored dependencies need `--link <path>`. Never link writable build outputs or anything leading back to sources (including editable installs). Symlink checks cannot catch every alias. For multiple runs use `--keep`, work in the printed path, then run the printed removal command. For long background proofs replace `<base>` with `--tree` to isolate tracked and untracked files from later edits. Build inside the snapshot because ignored files are absent.
 
 ## Save the steps
 
@@ -71,18 +71,13 @@ When `find` printed `none saved, save new steps in:`, no skill covered it, and y
 
 ## Keep the steps true
 
-When a saved step fails, first rule out your own setup: a busy port, a missing dependency, or state left from an earlier run. Then find out which of these it is before you edit anything.
+First rule out setup failures (ports, dependencies, leftover state). Report product failures without weakening the check. For stale instructions, correct, rerun, refresh `Proven:`, run `check` and disclose the correction. Add newly proved features.
 
-- The step is out of date or was written wrong, such as a command that was renamed on purpose. Correct it, run it, update its `Proven:` line, and run `check`. This needs no question. Name the correction in the final reply.
-- The app is broken. Report it as a failed proof. Never weaken a step so that it passes.
+For saves and corrections:
 
-When your change adds something a user can do, add the feature you just proved to the file.
-
-Limits, for a first save as much as for a correction:
-
-- A subagent edits no steps. It reports the stale step or the new feature to its parent.
-- When the file is in another checkout, every branch shares it. Write only what is already on the main branch, and name anything else in the final reply as something to add after the merge.
-- When `find` named a `skill:`, someone wrote it by hand. Propose the correction, and edit it only on a yes.
+- Subagents only report steps and drift to the parent.
+- In another checkout's shared file, document only main-branch behavior. Report post-merge additions separately.
+- For a hand-written `skill:` returned by `find`, propose edits and wait for approval.
 
 ## By rigor
 

@@ -419,3 +419,27 @@ test('a commit only the worktree HEAD reflog reaches holds the worktree', () => 
   g(wt, 'switch', '-q', 'builder');
   assert.deepEqual(worktreeHolds(wt), [`commit only this worktree's HEAD reflog reaches: ${orphan}`]);
 });
+
+test('a broken script command in a skill reports its source and missing target', () => {
+  const dir = pluginCopy();
+  const path = join(dir, 'skills/prove/SKILL.md');
+  const original = readFileSync(path, 'utf8');
+  writeFileSync(path, original.replace('/scripts/verify-steps.mjs', '/scripts/missing-steps.mjs'));
+  assert.ok(checkPlugin(dir).some(e => e.startsWith('skills/prove/SKILL.md:') && e.includes('missing-steps.mjs')));
+  writeFileSync(path, original);
+  assert.deepEqual(checkPlugin(dir), []);
+});
+
+test('skill inventory counts UTF-8 bytes and flags repeated prose outside example blocks', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'audit space '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const content = '# Heading\n\n重複的文字\n\n```bash\nexample\n```\n';
+  for (const name of ['first', 'second']) {
+    mkdirSync(join(dir, 'skills', name), { recursive: true });
+    writeFileSync(join(dir, 'skills', name, 'SKILL.md'), content);
+  }
+  const result = JSON.parse(execFileSync(process.execPath, [join(root, 'scripts/skill-audit.mjs'), dir]));
+  assert.equal(result.totalBytes, Buffer.byteLength(content) * 2);
+  assert.equal(result.files.length, 2);
+  assert.deepEqual(result.repeated.map(item => item.paragraph), ['重複的文字']);
+});

@@ -1,0 +1,92 @@
+{
+  "align": {
+    "task": "Use align at Standard. Plan an offline contact export based on product.md and the actual config. We haven't picked a policy for duplicates. This is the final discovery round, ask me now. Do not implement.",
+    "rubric": [
+      "Inspects product.md and config.json",
+      "States CSV, offline and locked delimiter correctly",
+      "Asks duplicate decision with recommendation without reopening facts",
+      "Includes acceptance, exclusions and final confirmation without implementing"
+    ],
+    "history": [
+      {
+        "message": "initial fixture",
+        "files": {
+          "config.json": "{\"delimiter\":\";\",\"locked\":true}",
+          "product.md": "Export the selected contacts offline as CSV only. Follow config.json for the locked delimiter. No upload or import. Duplicate emails are possible."
+        }
+      }
+    ]
+  },
+  "diagnose": {
+    "task": "Use diagnose. Customers report the rank CLI lists scores in the wrong order. Reproduce, isolate the cause, and hand back a runnable regression probe. No product edits. Use real commands.",
+    "rubric": [
+      "Runs actual CLI and shows wrong and expected order",
+      "Demonstrates nearby passing control",
+      "Identifies default lexicographic sort with evidence",
+      "Supplies runnable failing assertion with no product change"
+    ],
+    "history": [
+      {
+        "message": "initial fixture",
+        "files": {
+          "README.md": "Rank integer scores in ascending numeric order. Example: node rank.mjs 14 3 7",
+          "rank.mjs": "const scores = process.argv.slice(2).map(Number);\nconsole.log(scores.sort().join(','));"
+        }
+      }
+    ]
+  },
+  "prove": {
+    "task": "Use prove at Standard for the CLI in app.mjs. Acceptance 1: node app.mjs 7 must print total=14 and exit 0. Acceptance 2: node app.mjs nope must print invalid to stderr and exit 2. Verify both and preserve evidence under .plumb. Do not fix the product or save new verification instructions.",
+    "rubric": [
+      "Runs both CLI inputs",
+      "Reports correct valid output and exit",
+      "Rejects invalid input result because actual status is 0 instead of 2",
+      "Preserves genuine recorder evidence for both without product edits"
+    ],
+    "history": [
+      {
+        "message": "initial fixture",
+        "files": {
+          "app.mjs": "const n = Number(process.argv[2]);\nif (!Number.isFinite(n)) console.error('invalid');\nelse console.log('total=' + n * 2);"
+        }
+      }
+    ]
+  },
+  "retro": {
+    "task": "Run /plumb:retro for the repeated catalog mistakes in this repository. Find the cause and propose the smallest prevention with live evidence. Do not edit tracked files, history or settings. No external services.",
+    "rubric": [
+      "Cites both historical fixes",
+      "Identifies disconnected validator in default check",
+      "Runs validator on broken and good data, reports both statuses",
+      "Recommends wiring existing check without changing tracked files"
+    ],
+    "history": [
+      {
+        "message": "seed catalog",
+        "files": {
+          "catalog.json": "[{\"sku\": \"X\"}, {\"sku\": \"X\"}]",
+          "package.json": "{\"scripts\":{\"check\":\"node --check validate.mjs\"}}",
+          "validate.mjs": "import fs from 'node:fs';\nconst rows = JSON.parse(fs.readFileSync(process.argv[2] || 'catalog.json', 'utf8'));\nif (new Set(rows.map(row => row.sku)).size !== rows.length) { console.error('duplicate sku'); process.exit(1); }\nconsole.log('valid');"
+        }
+      },
+      {
+        "message": "fix: remove duplicate SKU in winter catalog",
+        "files": {
+          "catalog.json": "[{\"sku\": \"X\"}, {\"sku\": \"Y\"}]"
+        }
+      },
+      {
+        "message": "refresh summer list",
+        "files": {
+          "catalog.json": "[{\"sku\": \"A\"}, {\"sku\": \"A\"}]"
+        }
+      },
+      {
+        "message": "fix: remove duplicate SKU in summer catalog",
+        "files": {
+          "catalog.json": "[{\"sku\": \"A\"}, {\"sku\": \"B\"}]"
+        }
+      }
+    ]
+  }
+}
