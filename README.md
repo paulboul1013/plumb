@@ -63,7 +63,20 @@ lane: Bug · rigor: Light (S, two-way) · why: 只改 cart.js 的加總邏輯
 | L 跨子系統或 session | Strict | Strict |
 
 - **Light**：一句話確認目標，跑最近的檢查。
+- **Standard**：單一、可逆的工作可由主代理直接實作，仍需獨立審查。
 - **Strict**：完整對齊、多方案設計、三軸加對抗 review。
+
+### v0.4.0 的執行方式
+
+路由器先判斷任務大小和風險，再按需讀取執行、失敗處理或檢查指引。Light 可直接完成。Strict、不可逆的變更和 Epic 仍使用隔離的工作區。
+
+在受信任的專案中，若測試唯讀、可重現，且所有輸入都能追蹤，可在外掛根目錄執行以下命令。
+
+~~~bash
+bash scripts/record.sh example suite --local node --test
+~~~
+
+同一任務限用 node --test 或 python3 -m unittest。只有執行前後狀態一致的成功紀錄能在 15 分鐘內重用。看到「reused:」代表讀取原紀錄。若依賴忽略檔、外部服務、時間、標準輸入或可變依賴，請用一般的「--」重新執行。發版、實際驗收、基準對照及使用者要求重跑時也一律重新執行。詳見 [檢查規則](skills/plumb/CHECKS.md)。
 - **設計門**：形狀之後難改（schema、權限模型）時，不論嚴謹度都比較 2 到 3 種設計。
 - **動作門**：刪資料、部署、force-push、merge、對外發訊息前一定停下來問你。
 

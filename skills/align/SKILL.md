@@ -5,7 +5,7 @@ description: Interview the user about a plan, feature, or design until every dec
 
 # Align
 
-Map decision dependencies. Look up facts (delegate wide searches if allowed), blocking only dependent questions. Test empirical claims or use [Prototype](../plumb/lanes/prototype.md). Ask only for user decisions on scope, behavior, naming, risk or taste.
+Map decision dependencies. Look up facts (delegate wide searches only when permitted and worthwhile), blocking only dependent questions. Test empirical claims or use [Prototype](../plumb/lanes/prototype.md). Ask only for user decisions on scope, behavior, naming, risk or taste.
 
 ## Ask in rounds
 

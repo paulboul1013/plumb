@@ -5,11 +5,7 @@ description: Route an engineering task to the right lane and rigor before work s
 
 # Plumb
 
-Classify before acting. On Codex read [CODEX.md](CODEX.md).
-
-Use `docs/agents/plumb.md` for tracker, checks, run surface and glossary. Verify state claims against the repo. Pre-HEAD claims are historical. If the file is absent, infer from scripts, build files, CI and agent instructions. Run CI checks or the fullest suite. After classification print inferred values with sources and suggest `/plumb:setup` once at finish.
-
-Use the first domain glossary in `GLOSSARY-MAP.md`, `GLOSSARY.md`, `CONTEXT.md`, `docs/glossary*` or paths named in project instructions. Create `GLOSSARY.md` only if none exists.
+Classify before editing. Use project notes in `docs/agents/plumb.md`, verifying stale claims. Otherwise infer checks from CI and build files, cite sources and suggest `/plumb:setup`. Use the existing glossary (GLOSSARY-MAP.md, GLOSSARY.md, CONTEXT.md, docs/glossary* or configured path). Create one only if absent.
 
 ## 1. Pick the lane
 
@@ -30,7 +26,7 @@ First match wins. Direct requires one mechanical file edit, S, two-way, obvious 
 - **Size.** S stays inside one module. M crosses a module boundary or changes a signature other files call. L spans several subsystems or sessions.
 - **Change door.** Two-way if reverting restores state. One-way for irreversible changes, applied migrations, consumed formats or public APIs, shipped sends or publishing, auth, security or money code. Only size and this door set rigor.
 - **Design door.** For hard-to-change schemas, APIs, formats, permission models or shared names, compare two or three designs at any rigor and offer an ADR through `domain`.
-- **Action door.** Stop and ask before irreversible actions (§4), regardless of rigor. Prefer disposable copies. Adding a button for an existing permission-checked delete API is reversible. Deleting real data during proof is gated.
+- **Action door.** Stop and ask before irreversible actions, regardless of rigor. Prefer disposable copies. Adding a button for an existing permission-checked delete API is reversible. Deleting real data during proof is gated.
 
 For PRs to repos you do not own, run `review` at Standard or higher.
 
@@ -40,57 +36,23 @@ For PRs to repos you do not own, run `review` at Standard or higher.
 | M | Standard | Strict |
 | L | Strict | Strict |
 
-| Dial | Light | Standard | Strict |
-| --- | --- | --- | --- |
-| Align | Restate the goal in one sentence. | `align` on the open decisions only. | `align` over the whole design tree, with `domain`. |
-| Design | Name the data shape. | `design` with one shape. | `design` with two or three competing shapes. |
-| Tests | Run the closest existing check. | Test-first at the agreed seams, as `implement` says. | The same, plus a characterization pin before any edit. |
-| Proof | Run it once and show the output. | `prove` on the real surface. | `prove`, plus the same scenario on the base branch. |
-| Review | Read your own diff. | `review` on Spec, plus Correctness for code or Standards for `.md` prose. | `review` on Standards, Spec, and Proof, plus the adversarial panel. |
-
-First output, before editing (name all applicable doors):
+Print the classification first. Reclassify when evidence changes.
 
 ```
 lane: Feature · rigor: Standard (M, two-way) · design door: no · action door: none · why: changes a shared signature
 ```
 
-Reclassify and explain when evidence changes.
+## 3. Execute
 
-### Joining a task already in progress
+Load only the chosen lane and skills needed for its current step. On Codex consult [CODEX.md](CODEX.md) for plugin paths and worker setup.
 
-Before starting, show prior facts with evidence, written user decisions with sources, other user decisions, your assumptions and draft code. Keep facts. Include written decisions in the goal for final confirmation. Reconfirm other choices in one `align` round, recommending prior user answers. Design and review can revise drafts. Mark `done-before-plumb: <evidence>` only after confirmation.
+- Direct or Light: stay local. State the goal and data shape. For Light use the lane steps at minimum depth. Run the closest check, demonstrate actual behavior, inspect your diff and show output. No delegation or extra skill reads unless a gate, failed check or unresolved decision needs them.
+- Standard or Strict: read [EXECUTION.md](EXECUTION.md) before work. Keep independent review, even for small diffs. Strict pins behavior before edits and proves against the base.
+- For reusable deterministic tests see [CHECKS.md](CHECKS.md). Always run live proof. For your own mistakes use [FAILURES.md](FAILURES.md).
 
-## 3. Open the todolist
+Look up facts and test empirical questions. Ask user decisions through `align` with a recommendation. When unattended, disclose reversible defaults. Always stop and ask before irreversible actions including shared force pushes, deploys, data deletion, messages and merges.
 
-Start with the lane steps verbatim, then task items. Use the task tool or a scratch `todo.md` outside the repo (report its full path). Announce each completed step and next step. Reserve the checklist for the final reply. Record `skip: <reason>` or `adjusted: <change>, <why>` instead of claiming completion.
-
-### Subagents
-
-At Standard and Strict, use `plumb:plumb-builder` for code and independent `plumb:plumb-reviewer` contexts per axis. Always start fresh, never fork. Follow session and user delegation limits. If forbidden, implement locally and review each axis in a fresh context with only diff, sources and `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/plumb-reviewer.md`. Report adjustments.
-
-Builders commit green slices with `Green:` and `Next:` in the body. For a missing report, run `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/worktree-check.mjs" <worktree>`, inspect `git log <base>..<branch>`, rerun the last checkpoint's `Green:` and resume from `Next:`. Never rely on uncommitted drafts.
-
-## 4. Decide who answers each question
-
-Look up facts (delegate wide searches where allowed). Test empirical questions or use Prototype. Ask the user only about decisions they own, through `align` with a recommendation. When unattended, use and disclose reversible defaults.
-
-Always stop and ask before an irreversible action: a force-push to a shared branch, a deploy, a data deletion, a message to a customer or another person, a merge.
-
-## 5. Finish
-
-Require real artifact proof and no unresolved review findings. Always run `review` at Standard or Strict, including its fix verification rules. After merging a builder, use `record.mjs` in the main checkout to rerun proof or save pasted output via `<slug> <name> --note`. Label which. Never store evidence in disposable worktrees.
-
-Start the final reply with classification. Include impact, decisions and rationale, proof output, `.plumb/<slug>/evidence/`, remaining questions and the checked lane list. Resolve any missing step or reason first. Flag confidence lost to adjustments or skips.
-
-## 6. Log your own failures
-
-When you fix a mistake you made, log it right then:
-
-```bash
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/failure-log.mjs" add --context "..." --cause "..." --fix "..." --lane <lane> --skill <skill> --tag <kind>
-```
-
-Log your own errors caught by users, checks, proof or review, including discarded approaches. Exclude pre-existing failures, flakes and changed requests. Describe context, cause and fix in the user's language for `/plumb:retro`.
+Finish with classification, observed evidence, adjustments, skips and unresolved decisions. Never claim unverified work.
 
 ## Skills
 

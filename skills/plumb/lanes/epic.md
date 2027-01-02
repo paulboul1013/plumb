@@ -24,6 +24,6 @@ The tickets are a graph. The **frontier** is every ticket whose blockers are don
 5. **Close and advance.** Once the tip is green, close the merged ticket: set a local ticket to `done`. On a real tracker, name the config's `Repo` as the `spec` skill says, and on GitHub comment first and then close, as [GITHUB.md](../../setup/GITHUB.md) says. The frontier counts only closed or `done` tickets, so an open merged ticket holds back every ticket it blocks. Then spawn builders for the newly ready tickets.
 6. **Finish.** When every ticket is done, go on to the lane's step 6, and give all its fixes to one fresh builder whose brief says the parent reviews. After step 7, close any ticket still open, then run `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/worktree-check.mjs" <worktree>...` on the builder worktrees, then remove only the ones it prints `ok` for. `git worktree remove` exits 0 while it deletes ignored files such as `.env`, edits to files flagged skip-worktree or assume-unchanged, and commits only the worktree's HEAD reflog reaches. List each held worktree and its holds in the final reply, and never pass `--force`.
 
-When a builder stops without a report, resume it from its last checkpoint, as Subagents in the plumb skill says.
+When a builder stops without a report, resume it from its last checkpoint, as [execution rules](../EXECUTION.md) say.
 
 **Reply.** The spec link, the ticket graph with each ticket's state, the proof per ticket, and the decisions still open.

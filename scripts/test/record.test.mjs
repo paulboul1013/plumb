@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { lookup, checkKey } from '../local-check.mjs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -172,4 +174,64 @@ test('when Git cannot start the Node recorder reports that the command never ran
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /command did not start/);
   assert.match(run.stderr, /record\.sh/);
+});
+
+bashTest('local checks reuse only unchanged successful evidence and never expose environment values', () => {
+  const { dir, g } = repo();
+  const run = (env = 'never-print-me', arg = 'suite.test.mjs') =>
+    spawnSync('bash', [bashRecorder, 'cli', 'suite', '--local', 'node', '--test', arg],
+      { cwd: dir, encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined, TEST_DETAIL: env } });
+  writeFileSync(join(dir, 'suite.test.mjs'), 'console.log("executed")\n');
+  const first = run();
+  assert.equal(first.status, 0, first.stderr);
+  assert.doesNotMatch(savedLog(first), /never-print-me/);
+  assert.match(run().stderr, /reused:/);
+  assert.match(run('changed').stderr, /recorded:/);
+  assert.match(run(undefined, './suite.test.mjs').stderr, /recorded:/);
+  const log = first.stderr.trim().split('recorded: ').at(-1);
+  writeFileSync(log, 'truncated');
+  assert.match(run().stderr, /recorded:/);
+  writeFileSync(join(dir, 'a.txt'), 'modified');
+  assert.match(run().stderr, /recorded:/);
+  assert.match(run().stderr, /reused:/);
+  writeFileSync(join(dir, 'extra.txt'), 'untracked');
+  assert.match(run().stderr, /recorded:/);
+  g('commit', '--allow-empty', '-qm', 'checkpoint');
+  assert.match(run().stderr, /recorded:/);
+  writeFileSync(join(dir, 'suite.test.mjs'), 'throw Error("failed")\n');
+  for (let i = 0; i < 2; i++) {
+    const bad = run();
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /recorded:/);
+  }
+});
+
+bashTest('ordinary proofs and commands outside the local test allowlist never hit the cache', () => {
+  const { dir } = repo();
+  for (const mode of ['--', '--local']) {
+    for (let i = 0; i < 2; i++) {
+      const run = capture(dir, [mode, 'printf', 'fresh']);
+      assert.equal(run.status, 0);
+      assert.match(run.stderr, /recorded:/);
+    }
+  }
+});
+
+test('local checks expire at 15 minutes and reject future records or linked logs', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'local check-'));
+  const log = '# cmd: run\n# exit: 0\n# sha: x\n\nok';
+  const digest = createHash('sha256').update(log).digest('hex');
+  const path = join(dir, 'sample.log');
+  writeFileSync(path, log);
+  const save = file => writeFileSync(join(dir, '.local-k'), JSON.stringify({ file, digest, time: 100 }));
+  save('sample.log');
+  assert.equal(lookup(dir, 'k', 900099), path);
+  assert.throws(() => lookup(dir, 'k', 900100), /expired/);
+  assert.throws(() => lookup(dir, 'k', 99), /expired/);
+  symlinkSync(path, join(dir, 'alias.log'));
+  save('alias.log');
+  assert.throws(() => lookup(dir, 'k', 101), /invalid log/);
+  save('../sample.log');
+  assert.throws(() => lookup(dir, 'k', 101), /invalid path/);
+  assert.throws(() => checkKey('sha', path, [], [join(dir, 'alias.log')]), /non-regular/);
 });

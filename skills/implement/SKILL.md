@@ -9,7 +9,7 @@ If given a ticket reference, fetch it and state its title before starting. If th
 
 1. Confirm the seams. They come from `design` or the ticket. If none were agreed, propose them and get a yes at Standard and Strict. When the ticket lists cases, write the rule they share in one sentence, then list every site in the touched files that already meets its condition. Cover each site, or name it out of scope in the PR.
 2. Work test-first at those seams, one vertical slice per cycle: write one failing test, watch it fail for the reason you expect, then write only enough code to pass it. Take expected values from the requirement, never from a run of the code.
-3. Run the typecheck and the touched test file after each slice. Run the full suite once at the end. The commands are in `docs/agents/plumb.md`. Without it, use what the router inferred, and make the full-suite run the command CI runs. If the full suite fails, classify every failure before you report it:
+3. Run the typecheck and the touched test file after each slice. Run the full suite once at the end. For eligible local suites use [local check reuse](../plumb/CHECKS.md). The commands are in `docs/agents/plumb.md`. Without it, use what the router inferred, and make the full-suite run the command CI runs. If the full suite fails, classify every failure before you report it:
    - **Yours.** It fails only with your change. Fix it.
    - **Pre-existing.** It also fails on the base. Run the same test on the base with `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-at.mjs" <base> -- <test command>`, which runs it in a throwaway worktree.
    - **Flaky.** It passes when run alone or rerun, or a different test fails on each full run.

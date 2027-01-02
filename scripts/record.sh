@@ -2,7 +2,7 @@
 # Capture from a permitted Bash session when Node cannot spawn Git.
 set -euo pipefail
 usage() {
-  echo 'usage: bash record.sh <slug> <name> -- <command> [args...] | --note' >&2
+  echo 'usage: bash record.sh <slug> <name> (--|--local) <command> [args...] | --note' >&2
   exit 2
 }
 [[ $# -ge 3 ]] || usage
@@ -12,11 +12,12 @@ for part in "$slug" "$name"; do
   [[ -n $part && $part != . && $part != *..* && $part != *[[:space:]/\\]* ]] || usage
 done
 case "$mode" in
-  --) [[ $# -gt 0 ]] || usage ;;
+  --|--local) [[ $# -gt 0 ]] || usage ;;
   --note) [[ $# -eq 0 ]] || usage ;;
   *) usage ;;
 esac
 
+helper=$(cd -- "$(dirname -- "$0")" && pwd)/local-check.mjs
 root=$(git rev-parse --show-toplevel)
 cd -- "$root"
 sha=$(git rev-parse --verify HEAD)
@@ -36,6 +37,30 @@ fi
 state=$(git status --porcelain --untracked-files=all --ignore-submodules=none)
 diff=clean
 [[ -z $state ]] || diff=dirty-unverified
+# Opt in only for deterministic local suites with all inputs in the checkout.
+# Never use command output, a note, or an unverifiable tree as a cache hit.
+key=
+fingerprint() {
+  local rev runner
+  rev=$(git rev-parse --verify HEAD) || return 1
+  runner=$(type -P "$1") || return 1
+  git ls-files -z --cached --others --exclude-standard |
+    node "$helper" key "$rev" "$runner" "$@"
+}
+if [[ $mode == --local ]]; then
+  mode=--
+  if [[ ($1 == node && ${2-} == --test) || ($1 == python3 && ${2-} == -m && ${3-} == unittest) ]]; then
+    if key=$(fingerprint "$@") && [[ -n $key ]]; then
+      if hit=$(node "$helper" lookup "$dir" "$key"); then
+        printf 'reused: %s/%s\n' "$root" "$hit" >&2
+        cat -- "$hit"
+        exit 0
+      fi
+    else
+      key=
+    fi
+  fi
+fi
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p -- "$dir"
@@ -66,6 +91,9 @@ fi
 file="$dir/$stamp-$name-${tmp##*.}.log"
 # Publish the complete file without replacing another invocation's evidence.
 ln -- "$tmp/log" "$file"
+if [[ -n $key && $status == 0 ]] && after=$(fingerprint "$@") && [[ $key == "$after" ]]; then
+  node "$helper" save "$dir" "$key" "$file" || echo 'not cached' >&2
+fi
 if [[ $mode == -- ]]; then
   cat "$tmp/out"
   cat "$tmp/err" >&2

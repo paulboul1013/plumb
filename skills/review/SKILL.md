@@ -26,7 +26,7 @@ Outside a git repo there is no ref, so run `review-diff.mjs --all` instead, whic
 - **Spec.** The ticket, the spec, or the acceptance list. Look in commit messages for issue refs, then the lane's context, then `.plumb/` and `docs/`. If there is none, the Spec axis reports "no spec" and skips.
 - **Standards.** Every file in the repo that says how code or docs are written: `CODING_STANDARDS.md`, `CONTRIBUTING.md`, lint configs, ADRs.
 - **Proof.** The `prove` output for this change.
-- **Check results.** Before spawning reviewers, the parent runs each of the repo's checks once at HEAD and records each check's exact command, its result, and the commit SHA it ran on. Skip a check already recorded for that command and SHA. If the tree is dirty, run the checks on it. Run each check through `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record.mjs" <slug> <name> -- <command>`, as the `prove` skill says. Its log is that record: the `cmd`, `exit`, and `sha` header lines hold the command, the result, and the commit, and the `diff` line holds `clean` or the digest of the tree against HEAD. Give this source, with each log path, to every axis. A recorded check result is evidence, unlike the verdicts step 3 forbids.
+- **Check results.** Supply command, result, SHA and log to every axis. Use [local check reuse](../plumb/CHECKS.md) for eligible suites. Otherwise run fresh through the recorder in `prove`. Do not accept a stale SHA or a dirty log without matching diff evidence. Recorded results may be shared, reviewer verdicts may not.
 
 ## 3. Run the axes in parallel
 
